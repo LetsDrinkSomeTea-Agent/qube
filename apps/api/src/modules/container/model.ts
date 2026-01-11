@@ -53,7 +53,7 @@ export namespace ContainerModel {
   export type response = typeof response.static;
 
   export const responseExec = t.Object({
-    output: t.String(),
+    result: t.String(),
   });
   export type responseExec = typeof responseExec.static;
 

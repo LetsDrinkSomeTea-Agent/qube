@@ -7,7 +7,34 @@ import { scribblers } from './modules/scribbers';
 
 export const app = new Elysia()
   .use(cors())
-  .use(openapi())
+  .use(
+    openapi({
+      documentation: {
+        info: {
+          title: 'Qube API',
+          version: '0.2.0',
+        },
+        tags: [
+          {
+            name: 'Container',
+            description: 'APIs related to container management',
+          },
+          {
+            name: 'Minecraft',
+            description: 'APIs related to Minecraft server management',
+          },
+          {
+            name: 'Scribble-rs',
+            description: 'APIs related to Scribble-rs server management',
+          },
+          {
+            name: 'Games',
+            description: 'APIs related to creating supported game servers',
+          },
+        ],
+      },
+    })
+  )
   .use(container)
   .use(minecraft)
   .use(scribblers)

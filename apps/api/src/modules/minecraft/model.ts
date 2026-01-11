@@ -1,6 +1,8 @@
 import { t } from 'elysia';
 
 export namespace MinecraftModel {
+  export const pathInContainer: string = '/data';
+
   export const createBody = t.Object({
     name: t.String({ default: 'Minecraft Server' }),
     startOnDeploy: t.Optional(t.Boolean({ default: false })),
@@ -39,4 +41,14 @@ export namespace MinecraftModel {
     id: t.String(),
   });
   export type responseId = typeof responseId.static;
+
+  export const commandBody = t.Object({
+    cmd: t.Union([t.String(), t.Array(t.String())]),
+  });
+  export type commandBody = typeof commandBody.static;
+
+  export const commandResponse = t.Object({
+    result: t.String(),
+  });
+  export type commandResponse = typeof commandResponse.static;
 }

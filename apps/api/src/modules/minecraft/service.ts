@@ -1,6 +1,6 @@
 import { status } from 'elysia';
 import type { ContainerModel } from '../container/model';
-import type { MinecraftModel } from './model';
+import { MinecraftModel } from './model';
 import { PortUtils } from '../../utils/ports';
 
 export class MinecraftService {
@@ -56,7 +56,7 @@ export class MinecraftService {
       game: 'minecraft',
       image: 'itzg/minecraft-server',
       name: config.name,
-      persistentDataPath: '/data',
+      persistentDataPath: MinecraftModel.pathInContainer,
       ports: ports,
       environment: env,
       startOnDeploy: config.startOnDeploy || false,

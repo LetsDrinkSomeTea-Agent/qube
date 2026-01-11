@@ -11,5 +11,9 @@
   },
   "devDependencies": {
     "concurrently": "^9.2.1"
+  },
+  "dependencies": {
+    "@types/tar-stream": "^3.1.4",
+    "tar-stream": "^3.1.7"
   }
 }

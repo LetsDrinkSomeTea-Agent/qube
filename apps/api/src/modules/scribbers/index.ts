@@ -17,5 +17,6 @@ export const scribblers = new Elysia({ prefix: '/scribblers' }).post(
       400: ScribblersModel.response,
       500: ScribblersModel.response,
     },
+    tags: ['Scribble-rs', 'Games'],
   }
 );

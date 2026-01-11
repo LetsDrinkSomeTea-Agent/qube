@@ -4,6 +4,7 @@ import type { ContainerCreateOptions } from 'dockerode';
 import { ContainerModel } from './model';
 import { randomId } from 'elysia/utils';
 import { status } from 'elysia';
+import tar from 'tar-stream';
 import { buildTraefikLabels } from '../../utils/traefik';
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
@@ -147,10 +148,13 @@ export class ContainerService {
 
     const filteredLabels = Object.entries(cInfo.Config.Labels)
       .filter(([key, _]) => key.startsWith('qube.'))
-      .reduce((obj, [key, value]) => {
-        obj[key] = value;
-        return obj;
-      }, {} as { [key: string]: string });
+      .reduce(
+        (obj, [key, value]) => {
+          obj[key] = value;
+          return obj;
+        },
+        {} as { [key: string]: string }
+      );
 
     const containerInfo: ContainerModel.containerInfo = {
       name: cInfo.Config.Labels['qube.server.name'] || cInfo.Name.replace('/', ''),
@@ -300,6 +304,7 @@ export class ContainerService {
     const container = docker.getContainer(containerId);
     try {
       await container.remove({ force: force });
+      return containerId;
     } catch (err) {
       console.error(`Failed to delete container with ID: ${containerId}; ${err}`);
       throw status(
@@ -352,12 +357,18 @@ export class ContainerService {
     }
   }
 
-  static async execInContainer(containerId: string, dockerCmd: string[]) {
+  static async execInContainer(containerId: string, dockerCmd: string | string[]) {
     await this.verifyDockerConnection();
     await this.ensureContainerIsManaged(containerId);
+
+    if (typeof dockerCmd === 'string') {
+      dockerCmd = dockerCmd.split(' ');
+    }
+
     console.info(
       `Executing command in container with ID: ${containerId}, cmd: ${dockerCmd.join(' ')}`
     );
+
     const container = docker.getContainer(containerId);
     try {
       const execInstance = await container.exec({
@@ -371,12 +382,42 @@ export class ContainerService {
       const output = await outputStream.toArray();
       const outputStr = output.map((o) => o.toString('utf-8')).join('');
       console.debug(outputStr);
-      return { output: outputStr };
+      return { result: outputStr };
     } catch (err) {
       console.error('Failed to exec command in container:', err);
       throw status(
-        404,
+        400,
         `Failed to exec command in container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
+      );
+    }
+  }
+  static async putFiles(containerId: string, targetPath: string, files: File[]) {
+    await this.verifyDockerConnection();
+    await this.ensureContainerIsManaged(containerId);
+    console.info(
+      `Putting files into container with ID: ${containerId}, targetPath: ${targetPath}, number of files: ${files.length}`
+    );
+
+    const container = docker.getContainer(containerId);
+    const pack = tar.pack();
+
+    for (const file of files) {
+      const arrayBuffer = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+
+      pack.entry({ name: file.name }, buffer);
+    }
+
+    pack.finalize();
+
+    try {
+      await container.putArchive(pack, { path: targetPath });
+      return containerId;
+    } catch (err) {
+      console.error('Failed to put files into container:', err);
+      throw status(
+        400,
+        `Failed to put files into container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
       );
     }
   }

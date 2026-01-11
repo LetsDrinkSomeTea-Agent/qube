@@ -19,8 +19,8 @@ This project was created using `bun init` in bun v1.3.5. [Bun](https://bun.com) 
 ```
 - TRAEFIK_ENABLED: true|false
 - TRAEFIK_ENTRYPOINT: NAME_OF_ENTRYPOINT
-- TRAEFIK_CERTRESOLVER: NAME_OF_ENTRYPOINT (optional)
+- TRAEFIK_CERTRESOLVER: NAME_OF_CERTRESOLVER (optional)
 - DOMAIN: DOMAIN_OF_QUBE
-- CF_API_KEY: CurseForge
-- NETWORK_NAME: The network to connect game servers (optional)
+- CF_API_KEY: CurseForge API Key
+- NETWORK_NAME: The network to connect game servers (default qube-server-network)
 ```

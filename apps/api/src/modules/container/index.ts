@@ -16,6 +16,7 @@ export const container = new Elysia({ prefix: '/container' })
         400: ContainerModel.response,
         500: ContainerModel.response,
       },
+      tags: ['Container'],
     }
   )
   .get(
@@ -32,6 +33,7 @@ export const container = new Elysia({ prefix: '/container' })
         404: ContainerModel.response,
         500: ContainerModel.response,
       },
+      tags: ['Container'],
     }
   )
   .put(
@@ -48,6 +50,7 @@ export const container = new Elysia({ prefix: '/container' })
         404: ContainerModel.response,
         500: ContainerModel.response,
       },
+      tags: ['Container'],
     }
   )
   .put(
@@ -64,6 +67,7 @@ export const container = new Elysia({ prefix: '/container' })
         404: ContainerModel.response,
         500: ContainerModel.response,
       },
+      tags: ['Container'],
     }
   )
   .put(
@@ -83,6 +87,7 @@ export const container = new Elysia({ prefix: '/container' })
         404: ContainerModel.response,
         500: ContainerModel.response,
       },
+      tags: ['Container'],
     }
   )
   .delete(
@@ -105,6 +110,7 @@ export const container = new Elysia({ prefix: '/container' })
         404: ContainerModel.response,
         500: ContainerModel.response,
       },
+      tags: ['Container'],
     }
   )
   .get(
@@ -137,6 +143,7 @@ export const container = new Elysia({ prefix: '/container' })
         404: ContainerModel.response,
         500: ContainerModel.response,
       },
+      tags: ['Container'],
     }
   )
   .post(
@@ -156,6 +163,29 @@ export const container = new Elysia({ prefix: '/container' })
         404: ContainerModel.response,
         500: ContainerModel.response,
       },
+      tags: ['Container'],
+    }
+  )
+  .post(
+    '/:id/files',
+    ({ body, params }) => {
+      return ContainerService.putFiles(params.id, body.targetPath, body.files);
+    },
+    {
+      params: t.Object({
+        id: t.String(),
+      }),
+      body: t.Object({
+        targetPath: t.String(),
+        files: t.Files(),
+      }),
+      response: {
+        200: ContainerModel.responseId,
+        400: ContainerModel.response,
+        404: ContainerModel.response,
+        500: ContainerModel.response,
+      },
+      tags: ['Container'],
     }
   )
   .get(
@@ -171,5 +201,6 @@ export const container = new Elysia({ prefix: '/container' })
         200: t.Array(ContainerModel.containerInfo),
         500: ContainerModel.response,
       },
+      tags: ['Container'],
     }
   );
