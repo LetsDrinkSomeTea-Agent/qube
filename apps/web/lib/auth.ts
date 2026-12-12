@@ -47,12 +47,12 @@ export async function endSession() {
 
 /**
  * Client-Adresse für das Login-Limit. Ohne vertrauenswürdigen Proxy (QUBE_TRUST_PROXY) ist sie
- * nicht ermittelbar – dann zählen alle Versuche gemeinsam ('global').
+ * nicht verlässlich ermittelbar → null (dann keine Sperre pro Adresse).
  */
-export async function getClientIp(): Promise<string> {
-  if (!trustProxy()) return 'global';
+export async function getClientIp(): Promise<string | null> {
+  if (!trustProxy()) return null;
   const requestHeaders = await headers();
   // Der eigene Proxy hängt seine Sicht hinten an; vordere Einträge kann der Client fälschen.
   const forwarded = requestHeaders.get('x-forwarded-for')?.split(',').at(-1)?.trim();
-  return requestHeaders.get('x-real-ip') || forwarded || 'global';
+  return requestHeaders.get('x-real-ip') || forwarded || null;
 }

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { endSession, getClientIp, startSession } from '@/lib/auth';
 import { readAuthConfig, verifyCredentials } from '@/lib/credentials';
 import { sanitizeNextPath } from '@/lib/next-path';
+import { createLoginQueue, LoginQueueFullError } from '@/lib/login-queue';
 import { createRateLimiter } from '@/lib/rate-limit';
 
 export interface LoginState {
@@ -12,17 +13,19 @@ export interface LoginState {
   username?: string;
 }
 
+// Sperre pro Adresse – nur wenn die Adresse verlässlich ist (QUBE_TRUST_PROXY), sonst könnte
+// jeder Fremde mit Fehlversuchen den Admin aussperren.
 const limiter = createRateLimiter({
   maxFailures: 5,
   windowMs: 10 * 60 * 1000,
   blockMs: 5 * 60 * 1000,
 });
-// Obergrenze über alle Adressen, falls viele verschiedene Absender raten.
-const GLOBAL_KEY = '*';
-const globalLimiter = createRateLimiter({
-  maxFailures: 30,
+// Über alle Absender: Prüfungen nacheinander, ab vielen Fehlversuchen gebremst (keine Sperre).
+const queue = createLoginQueue({
+  hotAfterFailures: 10,
   windowMs: 10 * 60 * 1000,
-  blockMs: 10 * 60 * 1000,
+  failureDelayMs: 2000,
+  maxQueued: 50,
 });
 
 export async function login(_previous: LoginState, formData: FormData): Promise<LoginState> {
@@ -32,7 +35,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   const user = String(formData.get('username') ?? '');
   const password = String(formData.get('password') ?? '');
   const ip = await getClientIp();
-  const retryAfterS = Math.max(limiter.retryAfterS(ip), globalLimiter.retryAfterS(GLOBAL_KEY));
+  const retryAfterS = ip ? limiter.retryAfterS(ip) : 0;
   if (retryAfterS > 0) {
     return {
       username: user,
@@ -40,14 +43,24 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     };
   }
 
-  // Versuch vor der Prüfung zählen, sonst kommen parallele Anfragen alle an der Sperre vorbei.
-  limiter.recordFailure(ip);
-  globalLimiter.recordFailure(GLOBAL_KEY);
-  if (!(await verifyCredentials(auth.config, user, password))) {
-    return { username: user, error: 'Benutzername oder Passwort falsch' };
+  let ok: boolean;
+  try {
+    // Die Warteschlange prüft nacheinander: Sperrstatus und Zählung können nicht überholt werden.
+    ok = await queue.run(async () => {
+      if (ip && limiter.retryAfterS(ip) > 0) return false;
+      const valid = await verifyCredentials(auth.config, user, password);
+      if (ip) {
+        if (valid) limiter.reset(ip);
+        else limiter.recordFailure(ip);
+      }
+      return valid;
+    });
+  } catch (err) {
+    if (!(err instanceof LoginQueueFullError)) throw err;
+    return { username: user, error: 'Gerade zu viele Anmeldeversuche. Bitte kurz warten.' };
   }
+  if (!ok) return { username: user, error: 'Benutzername oder Passwort falsch' };
 
-  limiter.reset(ip);
   await startSession(auth.config);
   redirect(sanitizeNextPath(formData.get('next')));
 }
