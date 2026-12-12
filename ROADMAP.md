@@ -5,7 +5,7 @@ links:
   Fork: https://github.com/LetsDrinkSomeTea-Agent/qube
   Original: https://github.com/zaroc-dev/qube
   Bestandsaufnahme: C24
-  Vorschau: preview:qube
+  Test-UI: https://qube-test.letsdrinksometea.de
 ---
 
 ## Phase 1 — Lauffähig und sicher
@@ -21,17 +21,20 @@ links:
 - [ ] PR an zaroc-dev/qube (Review durch User)
 
 ## Phase 2 — One-Click-Deployment (Vision)
-- [ ] Spiele als deklarative Definition im Code (ein Ort pro Spiel), generische API + Formular aus der Definition
-- [ ] Neue Spiele: Valheim, Terraria, Factorio
-- [ ] Eigene Domain je Server `<server>.qube.<domain>` (Wildcard-DNS) + Port, Web-Spiele per Traefik mit HTTPS
-- [ ] Traefik im Compose mit Let's Encrypt (DNS-01, Wildcard-Zertifikat), Web-UI unter `qube.<domain>`
-- [ ] Test lokal im LXC unter `*.qube-test.letsdrinksometea.de` (LAN) – DNS-Einträge am Ende wieder entfernen
+- [x] Spiele als deklarative Definition im Code (ein Ort pro Spiel), generische API + Formular aus der Definition
+- [x] Neue Spiele: Valheim, Terraria, Factorio
+- [x] Eigene Domain je Server `<server>.qube.<domain>` (Wildcard-DNS) + Port, Web-Spiele per Traefik mit HTTPS
+- [x] Traefik im Compose mit Let's Encrypt (DNS-01, Wildcard-Zertifikat), Web-UI unter `qube.<domain>`
+- [x] Test lokal im LXC unter `*.qube-test.letsdrinksometea.de` (LAN)
+- [ ] Aufräumen am Ende: DNS `qube-test`/`*.qube-test`, Werkbank-Durchleitung `traefik/dynamic/qube-test.yml` (siehe ~/SETUP.md)
+- [ ] Valheim/Factorio: Host-Port = Container-Port, sonst falscher Port im Serverbrowser
 
 ## Phase 3 — UI/UX (Englisch)
+- [x] Oberfläche auf Englisch, Verbindungsadresse mit Kopier-Knopf, Konsole mit Ausgabe
 - [ ] Dashboard statt Werbeseite (laufende Server, RAM, Schnellaktionen)
-- [ ] Verbindungsadresse mit Kopier-Knopf, beschriftete Aktionen, Löschen nur mit Bestätigung
-- [ ] Deploy-Formular: Port automatisch, freier RAM sichtbar
-- [ ] Live-Konsole (Logs + Befehle), Spielerliste, CPU/RAM je Server, echtes Speicherlimit
+- [ ] Beschriftete Aktionen, Löschen in der Liste nur mit Bestätigung
+- [ ] Deploy-Formular: freier RAM des Hosts sichtbar (Port ist schon automatisch)
+- [ ] Live-Konsole (Logs + Befehle zusammen), Spielerliste, CPU/RAM je Server (Speicherlimit gibt es schon)
 - [ ] Einstellungen nachträglich ändern (Container neu, Volume bleibt), geplante Backups + Wiederherstellen
 
 ## Später
