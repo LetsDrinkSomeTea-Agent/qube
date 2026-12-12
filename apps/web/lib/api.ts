@@ -1,55 +1,75 @@
 'use server';
 
-import { RequestType } from '@/types/contaier';
 import { treaty } from '@elysiajs/eden';
-import { app } from 'api/src/index';
-import { docker } from 'api/src/modules/container/service';
+import type { app } from 'api/src/index';
+import { requireSession } from '@/lib/auth';
+import { getApiHeaders, getApiUrl } from '@/lib/config';
 
-const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+// Nicht exportiert: 'use server' erlaubt nur async-Funktionen. Jede davon ruft
+// call() auf und prüft damit die Session, bevor die API angesprochen wird.
+const api = treaty<typeof app>(getApiUrl(), { headers: getApiHeaders() });
 
-console.log('API URL:', url);
+export type MinecraftServerRequest = Parameters<typeof api.minecraft.new.post>[0];
 
-export const containerApi = treaty<typeof app>(url).container;
-export const minecraftApi = treaty<typeof app>(url).minecraft;
+interface ApiFailure {
+  status: unknown;
+  value: unknown;
+}
 
-export const createMinecraftServer = async (requestBody: RequestType) => {
-  const result = await minecraftApi.new.post(requestBody);
-  return { data: result.data, error: result.error };
-};
+function describeFailure({ status, value }: ApiFailure): string {
+  if (typeof value === 'string' && value) return value;
+  if (
+    value &&
+    typeof value === 'object' &&
+    'message' in value &&
+    typeof value.message === 'string'
+  ) {
+    return value.message;
+  }
+  return `API-Fehler (HTTP ${status})`;
+}
 
-export const executeServerCommand = async (id: string, command: string) => {
-  const dockerCommand = ['rcon-cli'];
-  const commandArray = [...dockerCommand, ...command.split(' ')];
+// Fehler als String zurückgeben: Eden-Fehlerobjekte lassen sich nicht an den Client serialisieren.
+async function call<D>(request: () => Promise<{ data: D; error: ApiFailure | null }>) {
+  await requireSession();
+  try {
+    const { data, error } = await request();
+    return { data, error: error ? describeFailure(error) : null };
+  } catch (cause) {
+    console.error('API request failed:', cause);
+    return { data: null, error: 'API nicht erreichbar' };
+  }
+}
 
-  const result = await containerApi({ id }).exec.post({ cmd: commandArray });
+export const listContainers = async () => call(() => api.container.list.get());
 
-  return { data: result.data, error: result.error };
-};
+export const getContainer = async (id: string) => call(() => api.container({ id }).get());
 
-export const getContainerLogs = async (id: string) => {
-  const result = await containerApi({ id }).logs.get({
-    query: { type: 'stdout', tail: 100 },
-  });
-  console.log(result);
-  return { data: result.data, error: result.error };
-};
+export const createMinecraftServer = async (requestBody: MinecraftServerRequest) =>
+  call(() => api.minecraft.new.post(requestBody));
 
-export const startContainer = async (id: string) => {
-  const result = await containerApi({ id }).start.put();
-  return { data: result.data, error: result.error };
-};
+export const executeServerCommand = async (id: string, command: string) =>
+  call(() => api.minecraft({ id }).command.post({ cmd: command }));
 
-export const stopContainer = async (id: string, force: boolean = false) => {
-  const result = await containerApi({ id }).stop.put({ force: force });
-  return { data: result.data, error: result.error };
-};
+export const getContainerLogs = async (id: string) =>
+  call(() => api.container({ id }).logs.get({ query: { type: 'stdout', tail: 100 } }));
 
-export const deleteContainer = async (id: string, force: boolean = false) => {
-  const result = await containerApi({ id }).delete({ force: force });
-  return { data: result.data, error: result.error };
-};
+export const startContainer = async (id: string) => call(() => api.container({ id }).start.put());
 
-export const restartContainer = async (id: string) => {
-  const result = await containerApi({ id }).restart.put();
-  return { data: result.data, error: result.error };
+export const stopContainer = async (id: string, force: boolean = false) =>
+  call(() => api.container({ id }).stop.put(undefined, { query: { force } }));
+
+export const restartContainer = async (id: string) =>
+  call(() => api.container({ id }).restart.put());
+
+interface DeleteOptions {
+  force?: boolean;
+  removeData?: boolean;
+}
+
+export const deleteContainer = async (id: string, options: DeleteOptions = {}) => {
+  const { force = false, removeData = false } = options;
+  // Variable statt Literal: die API-Typen müssen removeData kennen, damit es typisiert passt
+  const query = { force, removeData };
+  return call(() => api.container({ id }).delete(undefined, { query }));
 };

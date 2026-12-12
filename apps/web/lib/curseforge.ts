@@ -2,6 +2,7 @@
 
 import { Featured, Modpack } from '@/types/modpack';
 import { Curseforge } from 'node-curseforge';
+import { requireSession } from '@/lib/auth';
 
 const baseUrl = 'https://api.curseforge.com';
 
@@ -21,95 +22,80 @@ const supportedModpacks: ModpackDefinition[] = [
   },
 ];
 
-const getHeaders = () => {
-  const apiKey = process.env.CF_API_KEY || '';
+class CurseforgeError extends Error {}
 
-  if (!apiKey) console.warn('Missing CF_API_KEY!');
+/** Ergebnis statt Exception: Fehler aus Server Actions erreichen den Client nur anonymisiert. */
+export type CurseforgeResult<T> = { data: T; error: null } | { data: null; error: string };
 
-  return {
-    Accept: 'application/json',
-    'x-api-key': apiKey,
-    'Content-Type': 'application/json',
-  };
-};
-
-export const getGames = async () => {
-  const request = await fetch(`${baseUrl}/v1/games`, {
-    headers: getHeaders(),
-    method: 'GET',
-  });
-};
-
-export const getMods = async () => {
-  const modpacks: Modpack[] = [];
-
-  for (let mod in supportedModpacks) {
-    const req = await fetch(baseUrl + '/v1/mods/' + supportedModpacks[mod].id, {
-      method: 'GET',
-      headers: getHeaders(),
-    });
-    const data = (await req.json()).data as Modpack;
-    modpacks.push(data);
+const requireApiKey = () => {
+  const apiKey = process.env.CF_API_KEY;
+  if (!apiKey) {
+    throw new CurseforgeError('CurseForge-Suche nicht verfügbar: CF_API_KEY fehlt auf dem Server');
   }
-
-  return modpacks;
+  return apiKey;
 };
 
-export const getFeaturedModpacks = async (game: string = 'minecraft') => {
-  const curseforge = new Curseforge(process.env.CF_API_KEY || '');
-  const game_obj = await curseforge.get_game(game);
-  const req = await fetch(baseUrl + '/v1/mods/featured', {
-    method: 'POST',
-    headers: getHeaders(),
-    body: JSON.stringify({
-      gameId: game_obj.id,
-      excludedModIds: [],
-    }),
+async function request<T>(path: string, init: { method?: string; body?: unknown } = {}) {
+  const res = await fetch(baseUrl + path, {
+    method: init.method ?? 'GET',
+    headers: {
+      Accept: 'application/json',
+      'x-api-key': requireApiKey(),
+      'Content-Type': 'application/json',
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  const result = await req.json();
+  if (!res.ok) throw new CurseforgeError(`CurseForge antwortet mit HTTP ${res.status}`);
+  return (await res.json()).data as T;
+}
 
-  return result.data as Featured;
-};
+async function getGameId(game: string) {
+  return (await new Curseforge(requireApiKey()).get_game(game)).id;
+}
 
-export const searchModpacks = async (query: string, game: string = 'minecraft') => {
-  const curseforge = new Curseforge(process.env.CF_API_KEY || '');
-  const game_obj = await curseforge.get_game(game);
-  let queryParams = {
-    gameId: game_obj.id.toString(),
-    searchFilter: query,
-    sortOrder: 'desc',
-    sortField: '2',
-  };
-  const req = await fetch(baseUrl + '/v1/mods/search?' + new URLSearchParams(queryParams), {
-    method: 'GET',
-    headers: getHeaders(),
+async function guarded<T>(task: () => Promise<T>): Promise<CurseforgeResult<T>> {
+  await requireSession();
+  try {
+    return { data: await task(), error: null };
+  } catch (cause) {
+    if (cause instanceof CurseforgeError) return { data: null, error: cause.message };
+    console.error('CurseForge request failed:', cause);
+    return { data: null, error: 'CurseForge-Anfrage fehlgeschlagen' };
+  }
+}
+
+export const getMods = async () =>
+  guarded(() => Promise.all(supportedModpacks.map(({ id }) => request<Modpack>(`/v1/mods/${id}`))));
+
+export const getFeaturedModpacks = async (game: string = 'minecraft') =>
+  guarded(async () =>
+    request<Featured>('/v1/mods/featured', {
+      method: 'POST',
+      body: { gameId: await getGameId(game), excludedModIds: [] },
+    })
+  );
+
+export const searchModpacks = async (query: string, game: string = 'minecraft') =>
+  guarded(async () => {
+    const params = new URLSearchParams({
+      gameId: (await getGameId(game)).toString(),
+      searchFilter: query,
+      sortOrder: 'desc',
+      sortField: '2',
+    });
+    return request<Modpack[]>(`/v1/mods/search?${params}`);
   });
-  const result = await req.json();
 
-  return result.data as Modpack[];
-};
-
-export const getModpackBySlug = async (slug: string, game: string = 'minecraft') => {
-  const curseforge = new Curseforge(process.env.CF_API_KEY || '');
-  const game_obj = await curseforge.get_game(game);
-  let queryParams = {
-    gameId: game_obj.id.toString(),
-    slug: slug,
-  };
-  const req = await fetch(baseUrl + '/v1/mods/search?' + new URLSearchParams(queryParams), {
-    method: 'GET',
-    headers: getHeaders(),
+export const getModpackBySlug = async (slug: string, game: string = 'minecraft') =>
+  guarded(async () => {
+    const params = new URLSearchParams({
+      gameId: (await getGameId(game)).toString(),
+      slug,
+    });
+    const [modpack] = await request<Modpack[]>(`/v1/mods/search?${params}`);
+    if (!modpack) throw new CurseforgeError(`Modpack "${slug}" nicht gefunden`);
+    return modpack;
   });
-  const result = await req.json();
 
-  return result.data[0] as Modpack;
-};
-
-export const getModpack = async (modId: number) => {
-  const req = await fetch(`${baseUrl}/v1/mods/${modId}`, {
-    method: 'GET',
-    headers: getHeaders(),
-  });
-  const result = await req.json();
-  return result.data as Modpack;
-};
+export const getModpack = async (modId: number) =>
+  guarded(() => request<Modpack>(`/v1/mods/${modId}`));

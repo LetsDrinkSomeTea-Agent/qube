@@ -20,6 +20,8 @@ RUN bun run build
 
 FROM oven/bun:1 AS runner
 WORKDIR /usr/src/app
+ARG NEXT_BASE_PATH=
+ENV NEXT_BASE_PATH=$NEXT_BASE_PATH
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -27,5 +29,6 @@ COPY --from=builder /usr/src/app/apps/web/public ./apps/web/public
 COPY --from=builder /usr/src/app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /usr/src/app/apps/web/.next/standalone ./
 
+USER bun
 EXPOSE 3000
 CMD ["bun", "apps/web/server.js"]

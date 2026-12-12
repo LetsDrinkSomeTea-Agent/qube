@@ -24,13 +24,13 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Modpack } from '@/types/modpack';
-import { createMinecraftServer, minecraftApi } from '@/lib/api';
+import { createMinecraftServer } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { IconCpu, IconServer } from '@tabler/icons-react';
 import { Textarea } from '../ui/textarea';
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { RequestType } from '@/types/contaier';
+import { RequestType } from '@/types/container';
 import { useRouter } from 'next/navigation';
 
 const deploySchema = z.object({
@@ -98,6 +98,7 @@ export function DeployForm({ slug, modpack }: DeployFormProps) {
 
     if (response.error) {
       toast.error('Error deploying server: ' + response.error);
+      setLoading(false);
       return;
     }
 

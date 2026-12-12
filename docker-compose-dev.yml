@@ -8,12 +8,11 @@ services:
       - '8080:8080'
     volumes:
       - '/var/run/docker.sock:/var/run/docker.sock'
-    #      - "PATH_TO_SERVERFILES:/app/server"
     environment:
-      - TRAEFIK_ENABLED=true
-      - TRAEFIK_ENTRYPOINT=web
-      - DOMAIN=qube.letsdrinksometea.de
-      - NODE_ENV=production
+      - QUBE_API_TOKEN=${QUBE_API_TOKEN:-dev-token}
+      - TRAEFIK_ENABLED=${TRAEFIK_ENABLED:-true}
+      - TRAEFIK_ENTRYPOINT=${TRAEFIK_ENTRYPOINT:-web}
+      - DOMAIN=${DOMAIN:-qube.localhost}
       - CF_API_KEY
     restart: always
     develop:
@@ -34,7 +33,13 @@ services:
     ports:
       - '3000:3000'
     environment:
-      - NEXT_PUBLIC_API_URL=http://api:8080
+      - QUBE_API_URL=http://api:8080
+      - QUBE_API_TOKEN=${QUBE_API_TOKEN:-dev-token}
+      # true nur, wenn ein eigener Reverse Proxy (Traefik o. ä.) davor steht und X-Forwarded-* setzt
+      - QUBE_TRUST_PROXY=${QUBE_TRUST_PROXY:-false}
+      - QUBE_ADMIN_USER=${QUBE_ADMIN_USER:-admin}
+      - QUBE_ADMIN_PASSWORD=${QUBE_ADMIN_PASSWORD:-admin}
+      - QUBE_SESSION_SECRET=${QUBE_SESSION_SECRET:-dev-secret-dev-secret-dev-secret-dev}
       - CF_API_KEY
     depends_on:
       - api
@@ -50,7 +55,7 @@ services:
             - dist
             - .git
         - action: rebuild
-          path: ./apps/app/web/package.json
+          path: ./apps/web/package.json
 
   traefik:
     image: traefik:v3.6

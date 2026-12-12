@@ -1,4 +1,5 @@
-import { containerApi } from '@/lib/api';
+import { getContainer } from '@/lib/api';
+import { getBasePath } from '@/lib/config';
 import { ContainerInspectView } from '@/components/container/inspect/container-inspect-view';
 import Navbar from '@/components/navigation/navbar';
 
@@ -9,9 +10,7 @@ interface PageProps {
 export default async function Page({ params }: PageProps) {
   const { id } = await params;
 
-  const { data: container, error } = await containerApi({
-    id,
-  }).get();
+  const { data: container, error } = await getContainer(id);
 
   if (error) {
     console.error('Error loading container:', error);
@@ -23,10 +22,10 @@ export default async function Page({ params }: PageProps) {
       <div className="flex-1 container mx-auto px-4 py-8">
         {error && (
           <div className="bg-destructive/15 text-destructive p-4 rounded-md">
-            Error loading container: <pre> {JSON.stringify(error, null, 2)} </pre>
+            Error loading container: <pre>{error}</pre>
           </div>
         )}
-        {container && <ContainerInspectView container={container} />}
+        {container && <ContainerInspectView container={container} basePath={getBasePath()} />}
       </div>
     </main>
   );

@@ -1,11 +1,17 @@
 import Docker from 'dockerode';
-import type { ContainerCreateOptions } from 'dockerode';
+import type { ContainerCreateOptions, MountConfig } from 'dockerode';
 
 import { ContainerModel } from './model';
 import { randomId } from 'elysia/utils';
 import { status } from 'elysia';
 import tar from 'tar-stream';
+import { Readable } from 'node:stream';
 import { buildTraefikLabels } from '../../utils/traefik';
+import { demuxDockerStream } from '../../utils/docker-stream';
+import { parseEnvironment } from '../../utils/environment';
+import { buildBackupFileName } from '../../utils/backup';
+
+const DATA_VOLUME_PREFIX = 'qube-data-';
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
 
@@ -65,7 +71,7 @@ export class ContainerService {
     }
   }
 
-  private static async pullImage(imageName: string) {
+  static async pullImage(imageName: string) {
     console.log(`Try to find image: ${imageName}`);
     const image = docker.getImage(imageName);
     try {
@@ -77,7 +83,9 @@ export class ContainerService {
 
     try {
       const stream = await docker.pull(imageName);
-      await new Promise((resolve) => docker.modem.followProgress(stream, resolve));
+      await new Promise<void>((resolve, reject) =>
+        docker.modem.followProgress(stream, (err) => (err ? reject(err) : resolve()))
+      );
     } catch (err) {
       console.error(`Failed to pull image: ${imageName}; ${err}`);
       throw status(
@@ -87,7 +95,9 @@ export class ContainerService {
     }
   }
 
-  private static async ensureContainerIsManaged(containerId: string) {
+  private static async ensureContainerIsManaged(
+    containerId: string
+  ): Promise<Record<string, string>> {
     const container = docker.getContainer(containerId);
     let cInfo: Docker.ContainerInspectInfo;
     try {
@@ -106,6 +116,7 @@ export class ContainerService {
         `Container with ID ${containerId} is not managed by Qube.` satisfies ContainerModel.response
       );
     }
+    return labels;
   }
 
   private static async getContainerInfo(id: string): Promise<ContainerModel.containerInfo> {
@@ -132,20 +143,6 @@ export class ContainerService {
       attachedNetworks.push(network);
     }
 
-    const enviromentDict: { [key: string]: string } = {};
-    for (const envVar of cInfo.Config.Env) {
-      const parts = envVar.split('=');
-      if (parts.length != 2) {
-        console.warn(`Skipping malformed environment variable: ${envVar}`);
-        continue;
-      }
-      if (ContainerModel.secretEnvVars.includes(parts[0]!)) {
-        console.debug(`Skipping secret environment variable: ${parts[0]}`);
-        continue;
-      }
-      enviromentDict[parts[0]!] = parts[1]!;
-    }
-
     const filteredLabels = Object.entries(cInfo.Config.Labels)
       .filter(([key, _]) => key.startsWith('qube.'))
       .reduce(
@@ -165,12 +162,48 @@ export class ContainerService {
       domain: cInfo.Config.Labels['qube.server.domain'] || null,
       attachedNetworks,
       labels: filteredLabels,
-      environment: enviromentDict,
+      environment: parseEnvironment(cInfo.Config.Env ?? []),
       createdAt: cInfo.Created,
       startedAt: cInfo.State.StartedAt,
       status: cInfo.State.Status,
     };
     return containerInfo;
+  }
+
+  /**
+   * Persistent data lives in a named volume `qube-data-<id>` (removable via the API).
+   * With QUBE_DATA_DIR set it is a bind mount below that host directory instead.
+   */
+  private static buildDataStorage(serverId: string, dataPath: string) {
+    const dataDir = process.env.QUBE_DATA_DIR;
+    if (dataDir) {
+      return {
+        binds: [`${dataDir}/${serverId}:${dataPath}`],
+        mounts: [] as MountConfig,
+        labels: {
+          'qube.server.datapath': dataPath,
+          'qube.server.datadir': `${dataDir}/${serverId}`,
+        } satisfies ContainerModel.qubeLabels,
+      };
+    }
+
+    const volumeName = `${DATA_VOLUME_PREFIX}${serverId}`;
+    return {
+      binds: [] as string[],
+      // dockerode's types demand NoCopy/DriverConfig, which Docker treats as optional
+      mounts: [
+        {
+          Type: 'volume',
+          Source: volumeName,
+          Target: dataPath,
+          VolumeOptions: { Labels: { 'qube.volume': 'true', 'qube.server.id': serverId } },
+        },
+      ] as unknown as MountConfig,
+      labels: {
+        'qube.server.datapath': dataPath,
+        'qube.server.volume': volumeName,
+      } satisfies ContainerModel.qubeLabels,
+    };
   }
 
   static async createContainer(
@@ -183,9 +216,6 @@ export class ContainerService {
       'qube.server.game': params.game,
       'qube.server.name': params.name,
     };
-    const domainLabel = process.env.DOMAIN || null;
-    if (domainLabel) labels['qube.server.domain'] = domainLabel;
-
     labels = { ...labels, ...params.labels };
     const enviromentDict = params.environment || {};
     const env: string[] = [];
@@ -199,9 +229,14 @@ export class ContainerService {
       portBindings[`${portsDict[port]}`] = [{ HostPort: port }];
     }
 
-    const volumeBinds: string[] = [];
-    if (params.persistentDataPath)
-      volumeBinds.push(`/app/server/${randomContainerId}:${params.persistentDataPath}`);
+    const binds: string[] = [];
+    const mounts: MountConfig = [];
+    if (params.persistentDataPath) {
+      const storage = this.buildDataStorage(randomContainerId, params.persistentDataPath);
+      binds.push(...storage.binds);
+      mounts.push(...storage.mounts);
+      labels = { ...labels, ...storage.labels };
+    }
 
     if (process.env.TRAEFIK_ENABLED === 'true') {
       if (params.traefikPort) {
@@ -222,7 +257,8 @@ export class ContainerService {
       Env: env,
       Labels: labels,
       HostConfig: {
-        Binds: volumeBinds,
+        Binds: binds,
+        Mounts: mounts,
         PortBindings: portBindings,
         NetworkMode: NetworkService.getNetworkName(),
       },
@@ -297,19 +333,53 @@ export class ContainerService {
     return this.getContainerInfo(container.id);
   }
 
-  static async deleteContainer(containerId: string, force: boolean = false) {
+  static async deleteContainer(
+    containerId: string,
+    force: boolean = false,
+    removeData: boolean = false
+  ) {
     await this.verifyDockerConnection();
-    await this.ensureContainerIsManaged(containerId);
-    console.info(`Deleting container with ID: ${containerId}, force: ${force}`);
+    const labels = await this.ensureContainerIsManaged(containerId);
+    console.info(
+      `Deleting container with ID: ${containerId}, force: ${force}, removeData: ${removeData}`
+    );
     const container = docker.getContainer(containerId);
     try {
       await container.remove({ force: force });
-      return containerId;
     } catch (err) {
       console.error(`Failed to delete container with ID: ${containerId}; ${err}`);
       throw status(
         404,
         `Failed to delete container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
+      );
+    }
+
+    if (removeData) await this.removeServerData(containerId, labels);
+    return containerId;
+  }
+
+  private static async removeServerData(containerId: string, labels: Record<string, string>) {
+    const volumeName = labels['qube.server.volume'];
+    if (!volumeName) {
+      console.info(
+        `Container ${containerId} has no Qube volume, data not removed (${labels['qube.server.datadir'] ?? 'no data path'}).`
+      );
+      return;
+    }
+
+    try {
+      const volume = docker.getVolume(volumeName);
+      const volumeInfo = await volume.inspect();
+      if (volumeInfo.Labels?.['qube.volume'] !== 'true') {
+        console.warn(`Volume ${volumeName} is not managed by Qube, not removing it.`);
+        return;
+      }
+      await volume.remove();
+    } catch (err) {
+      console.error(`Failed to remove volume ${volumeName}; ${err}`);
+      throw status(
+        500,
+        `Container ${containerId} was deleted, but its volume ${volumeName} could not be removed; ${err}` satisfies ContainerModel.response
       );
     }
   }
@@ -345,9 +415,8 @@ export class ContainerService {
     );
     const container = docker.getContainer(containerId);
     try {
-      const logStream = await container.logs({ tail, stdout, stderr });
-      const str = logStream.toString('utf-8');
-      return { logs: str };
+      const logBuffer = await container.logs({ tail, stdout, stderr });
+      return { logs: demuxDockerStream(logBuffer).combined };
     } catch (err) {
       console.error(`Failed to get logs for container with ID: ${containerId}; ${err}`);
       throw status(
@@ -380,9 +449,10 @@ export class ContainerService {
         Detach: false,
       });
       const output = await outputStream.toArray();
-      const outputStr = output.map((o) => o.toString('utf-8')).join('');
+      const outputStr = demuxDockerStream(Buffer.concat(output)).combined;
       console.debug(outputStr);
-      return { result: outputStr };
+      const { ExitCode } = await execInstance.inspect();
+      return { result: outputStr, exitCode: ExitCode ?? undefined };
     } catch (err) {
       console.error('Failed to exec command in container:', err);
       throw status(
@@ -391,6 +461,34 @@ export class ContainerService {
       );
     }
   }
+  /** Streams the server's data directory as tar archive (works for stopped containers, too). */
+  static async backupData(containerId: string) {
+    await this.verifyDockerConnection();
+    const labels = await this.ensureContainerIsManaged(containerId);
+    const dataPath = labels['qube.server.datapath'];
+    if (!dataPath) {
+      throw status(
+        404,
+        `Container with ID ${containerId} has no persistent data.` satisfies ContainerModel.response
+      );
+    }
+    console.info(`Creating backup of ${dataPath} for container with ID: ${containerId}`);
+
+    try {
+      const archive = await docker.getContainer(containerId).getArchive({ path: dataPath });
+      return {
+        stream: Readable.toWeb(archive as Readable) as unknown as ReadableStream,
+        fileName: buildBackupFileName(labels['qube.server.name'] ?? containerId),
+      };
+    } catch (err) {
+      console.error(`Failed to back up container with ID: ${containerId}; ${err}`);
+      throw status(
+        500,
+        `Failed to back up container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
+      );
+    }
+  }
+
   static async putFiles(containerId: string, targetPath: string, files: File[]) {
     await this.verifyDockerConnection();
     await this.ensureContainerIsManaged(containerId);

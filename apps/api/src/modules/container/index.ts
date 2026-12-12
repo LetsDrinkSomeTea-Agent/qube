@@ -92,8 +92,8 @@ export const container = new Elysia({ prefix: '/container' })
   )
   .delete(
     '/:id',
-    ({ params, query }) => {
-      ContainerService.deleteContainer(params.id, query.force);
+    async ({ params, query }) => {
+      await ContainerService.deleteContainer(params.id, query.force, query.removeData);
       return {
         id: params.id,
       };
@@ -104,9 +104,34 @@ export const container = new Elysia({ prefix: '/container' })
       }),
       query: t.Object({
         force: t.Optional(t.Boolean({ default: false })),
+        removeData: t.Optional(t.Boolean({ default: false })),
       }),
       response: {
         200: ContainerModel.responseId,
+        403: ContainerModel.response,
+        404: ContainerModel.response,
+        500: ContainerModel.response,
+      },
+      tags: ['Container'],
+    }
+  )
+  .get(
+    '/:id/backup',
+    async ({ params }) => {
+      const { stream, fileName } = await ContainerService.backupData(params.id);
+      return new Response(stream, {
+        headers: {
+          'Content-Type': 'application/x-tar',
+          'Content-Disposition': `attachment; filename="${fileName}"`,
+        },
+      });
+    },
+    {
+      params: t.Object({
+        id: t.String(),
+      }),
+      response: {
+        403: ContainerModel.response,
         404: ContainerModel.response,
         500: ContainerModel.response,
       },

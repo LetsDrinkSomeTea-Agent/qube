@@ -18,6 +18,7 @@ export function buildTraefikLabels(params: buildTraefikLabelsParams) {
   const service = `${params.slug}-svc`;
   const router = `${params.slug}-rtr`;
   const domain = `${params.slug}.${tlDomain}`;
+  const [containerPort] = params.port.split('/'); // '8080/tcp' -> '8080'
 
   const traefikLabels: { [key: string]: string } = {};
   traefikLabels['traefik.enable'] = 'true';
@@ -26,7 +27,7 @@ export function buildTraefikLabels(params: buildTraefikLabelsParams) {
   if (certresolver)
     traefikLabels['traefik.http.routers.' + router + '.tls.certresolver'] = certresolver;
   traefikLabels['traefik.http.routers.' + router + '.service'] = service;
-  traefikLabels['traefik.http.services.' + service + '.loadBalancer.server.port'] = params.port;
+  traefikLabels['traefik.http.services.' + service + '.loadBalancer.server.port'] = containerPort!;
   traefikLabels['qube.server.domain'] = domain;
 
   return traefikLabels;

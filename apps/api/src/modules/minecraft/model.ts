@@ -49,6 +49,7 @@ export namespace MinecraftModel {
 
   export const commandResponse = t.Object({
     result: t.String(),
+    exitCode: t.Optional(t.Number()),
   });
   export type commandResponse = typeof commandResponse.static;
 }

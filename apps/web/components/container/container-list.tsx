@@ -1,6 +1,6 @@
 'use client';
 
-import { ContainerCardProps } from '@/types/contaier';
+import { ContainerCardProps } from '@/types/container';
 import { DataTable } from './data-table';
 import columnDefinitions from './columns';
 import { Card, CardContent, CardTitle } from '../ui/card';

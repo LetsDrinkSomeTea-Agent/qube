@@ -1,19 +1,28 @@
 import Navbar from '@/components/navigation/navbar';
+import { CurseforgeNotice } from '@/components/browse/curseforge-notice';
+import { formatDate, formatNumber } from '@/lib/format';
 import { getModpack } from '@/lib/curseforge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { IconCalendar, IconDownload, IconExternalLink, IconThumbUp } from '@tabler/icons-react';
+import { IconCalendar, IconDownload, IconThumbUp } from '@tabler/icons-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
 export default async function ModpackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const modpack = await getModpack(parseInt(id));
+  const { data: modpack, error } = await getModpack(parseInt(id));
 
   if (!modpack) {
-    return <div>Modpack not found</div>;
+    return (
+      <div className="flex flex-col min-h-screen">
+        <Navbar />
+        <main className="flex-1 container mx-auto px-4 py-8">
+          <CurseforgeNotice message={error} />
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -59,11 +68,11 @@ export default async function ModpackPage({ params }: { params: Promise<{ id: st
                 </div>
                 <div className="flex items-center gap-1 bg-muted px-2.5 py-1 rounded-md">
                   <IconThumbUp className="w-4 h-4" />
-                  <span>{modpack.thumbsUpCount.toLocaleString()} Likes</span>
+                  <span>{formatNumber(modpack.thumbsUpCount)} Likes</span>
                 </div>
                 <div className="flex items-center gap-1 bg-muted px-2.5 py-1 rounded-md">
                   <IconCalendar className="w-4 h-4" />
-                  <span>Updated {new Date(modpack.dateModified).toLocaleDateString()}</span>
+                  <span>Updated {formatDate(modpack.dateModified)}</span>
                 </div>
               </div>
 
@@ -179,7 +188,7 @@ export default async function ModpackPage({ params }: { params: Promise<{ id: st
                         <div className="text-sm text-muted-foreground">{file.fileName}</div>
                       </div>
                       <div className="flex items-center gap-4 text-sm">
-                        <span>{new Date(file.fileDate).toLocaleDateString()}</span>
+                        <span>{formatDate(file.fileDate)}</span>
                         <Badge variant="secondary">
                           {file.releaseType === 1
                             ? 'Release'

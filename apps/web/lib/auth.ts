@@ -1,25 +1,58 @@
-import { $, SHA256 } from 'bun';
+// Session-Zugriff für Server-Code (Server Components, Actions, Route Handler).
+// Der Proxy allein reicht nicht: jeder Code, der die API anspricht, prüft selbst.
 
-async function createUser(username: string, password: string) {
-  if (await doesUserExist()) {
-    return false;
-  }
-  const hashedPassword = new SHA256().update(password).digest('hex');
-  const userJson = JSON.stringify({ username, password: hashedPassword });
-  await $`echo ${userJson} >> u.json`;
-  return true;
+import { trustProxy } from '@/lib/trust-proxy';
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { getBasePath } from './config';
+import { type AuthConfig, readAuthConfig } from './credentials';
+import {
+  SESSION_COOKIE,
+  SESSION_TTL_S,
+  type SessionPayload,
+  createSessionToken,
+  verifySessionToken,
+} from './session';
+
+const cookiePath = () => getBasePath() || '/';
+
+export async function getSession(): Promise<SessionPayload | null> {
+  // cookies() zuerst: macht jede Seite mit Navbar dynamisch, auch wenn der Login nicht konfiguriert ist
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const auth = readAuthConfig();
+  if (!auth.ok) return null;
+  return verifySessionToken(token, auth.config.sessionSecret);
 }
 
-async function authenticateUser(username: string, password: string) {
-  const userFile = await Bun.file('u.json').text();
-  const user = JSON.parse(userFile);
-  const hashedPassword = new SHA256().update(password).digest('hex');
-  return user.username === username && user.password === hashedPassword;
+export async function requireSession(): Promise<SessionPayload> {
+  const session = await getSession();
+  if (!session) redirect('/login');
+  return session;
 }
 
-async function doesUserExist() {
-  const userFile = await Bun.file('u.json').text();
-  return userFile.length > 0;
+export async function startSession({ user, sessionSecret }: AuthConfig) {
+  const forwardedProto = (await headers()).get('x-forwarded-proto')?.split(',')[0].trim();
+  (await cookies()).set(SESSION_COOKIE, await createSessionToken(user, sessionSecret), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: forwardedProto === 'https',
+    maxAge: SESSION_TTL_S,
+    path: cookiePath(),
+  });
 }
 
-export { createUser, authenticateUser };
+export async function endSession() {
+  (await cookies()).delete({ name: SESSION_COOKIE, path: cookiePath() });
+}
+
+/**
+ * Client-Adresse für das Login-Limit. Ohne vertrauenswürdigen Proxy (QUBE_TRUST_PROXY) ist sie
+ * nicht ermittelbar – dann zählen alle Versuche gemeinsam ('global').
+ */
+export async function getClientIp(): Promise<string> {
+  if (!trustProxy()) return 'global';
+  const requestHeaders = await headers();
+  // Der eigene Proxy hängt seine Sicht hinten an; vordere Einträge kann der Client fälschen.
+  const forwarded = requestHeaders.get('x-forwarded-for')?.split(',').at(-1)?.trim();
+  return requestHeaders.get('x-real-ip') || forwarded || 'global';
+}

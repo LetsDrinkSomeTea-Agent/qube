@@ -2,8 +2,30 @@ import { status } from 'elysia';
 import type { ContainerModel } from '../container/model';
 import { MinecraftModel } from './model';
 import { PortUtils } from '../../utils/ports';
+import { ContainerService } from '../container/service';
+
+export type MinecraftVariant = 'java' | 'bedrock';
 
 export class MinecraftService {
+  /** The variant label wins; containers created before it existed are recognized by image. */
+  static detectVariant(
+    info: Pick<ContainerModel.containerInfo, 'labels' | 'image'>
+  ): MinecraftVariant {
+    const label = info.labels['qube.server.variant'];
+    if (label === 'java' || label === 'bedrock') return label;
+    return info.image.includes('bedrock') ? 'bedrock' : 'java';
+  }
+
+  static getConsoleCommand(variant: MinecraftVariant): string[] {
+    return variant === 'bedrock' ? ['send-command'] : ['rcon-cli'];
+  }
+
+  static async buildConsoleCommand(containerId: string, args: string | string[]) {
+    const info = await ContainerService.getContainer(containerId);
+    const consoleCommand = this.getConsoleCommand(this.detectVariant(info));
+    return [...consoleCommand, ...(Array.isArray(args) ? args : args.split(' '))];
+  }
+
   static async buildMinecraftParams(
     config: MinecraftModel.createBody
   ): Promise<ContainerModel.createContainerBody> {
@@ -23,7 +45,7 @@ export class MinecraftService {
       MEMORY: config.maxMemory,
       TZ: config.timezone,
       TYPE: config.type,
-      MOTD: config.motd || 'Minecraft Server deployes by QUBE',
+      MOTD: config.motd || 'Minecraft Server deployed by QUBE',
       DIFFICULTY: config.difficulty || 'normal',
       SERVER_NAME: config.name,
       ONLINE_MODE: config.onlineMode || 'false',
@@ -57,6 +79,7 @@ export class MinecraftService {
       image: 'itzg/minecraft-server',
       name: config.name,
       persistentDataPath: MinecraftModel.pathInContainer,
+      labels: { 'qube.server.variant': 'java' },
       ports: ports,
       environment: env,
       startOnDeploy: config.startOnDeploy || false,
@@ -100,7 +123,8 @@ export class MinecraftService {
       game: 'minecraft',
       image: 'itzg/minecraft-bedrock-server',
       name: config.name,
-      persistentDataPath: '/data',
+      persistentDataPath: MinecraftModel.pathInContainer,
+      labels: { 'qube.server.variant': 'bedrock' },
       ports: ports,
       environment: env,
       startOnDeploy: config.startOnDeploy || false,

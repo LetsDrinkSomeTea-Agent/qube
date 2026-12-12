@@ -8,11 +8,14 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   deleteContainer,
+  executeServerCommand,
   getContainerLogs,
   restartContainer,
   startContainer,
   stopContainer,
 } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
+import { DeleteContainerDialog } from './delete-container-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   IconBox,
@@ -20,20 +23,15 @@ import {
   IconNetwork,
   IconServer,
   IconActivity,
-  IconCpu,
   IconTerminal,
-  IconPlayerStop,
   IconPlayerStopFilled,
   IconReload,
-  IconHandStop,
   IconPlayerPlayFilled,
   IconPlayerPauseFilled,
-  IconTrashFilled,
-  IconTrash,
+  IconDownload,
 } from '@tabler/icons-react';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useRef } from 'react';
-import { executeServerCommand } from '@/lib/api';
+import React, { useEffect } from 'react';
 import { toast } from 'sonner';
 
 export interface ContainerInfo {
@@ -53,15 +51,18 @@ export interface ContainerInfo {
 
 interface ContainerInspectViewProps {
   container: ContainerInfo;
+  /** Für den Download-Link: ein <a> bekommt den basePath nicht automatisch. */
+  basePath: string;
 }
 
-export function ContainerInspectView({ container }: ContainerInspectViewProps) {
+export function ContainerInspectView({ container, basePath }: ContainerInspectViewProps) {
   const isRunning = container.status.toLowerCase() === 'running';
   const [loading, setLoading] = React.useState(false);
   const router = useRouter();
   const [logs, setLogs] = React.useState<string[]>([]);
   const [command, setCommand] = React.useState('');
-  const invokeCommand = async (func: (id: string) => Promise<any>) => {
+  const hasBackup = Boolean(container.labels['qube.server.datapath']);
+  const invokeCommand = async (func: (id: string) => Promise<unknown>) => {
     setLoading(true);
     try {
       await func(container.id);
@@ -71,32 +72,33 @@ export function ContainerInspectView({ container }: ContainerInspectViewProps) {
     }
   };
 
-  const validateCommand = (): boolean => {
-    if (command.split.length == 1) {
-      return false;
-    }
-
-    return true;
-  };
-
   const executeMinecraftCommand = async () => {
-    if (command.length == 0 || !command) {
+    if (command.trim().length === 0) {
       toast.error('No Command Specified');
       return;
     }
 
-    if (validateCommand() === false) {
-      toast.error('Invalid Command');
+    const { data, error } = await executeServerCommand(container.id, command.trim());
+
+    if (!data) {
+      toast.error(error ?? 'Error executing command');
+    } else if (data.exitCode) {
+      toast.error(data.result || `Command failed (exit code ${data.exitCode})`);
+    } else {
+      toast.success(data.result || 'Command executed');
+    }
+  };
+
+  const removeContainer = async (removeData: boolean) => {
+    setLoading(true);
+    const { error } = await deleteContainer(container.id, { removeData });
+    setLoading(false);
+    if (error) {
+      toast.error(error);
       return;
     }
-
-    const result = await executeServerCommand(container.id, command);
-
-    if (result.data) {
-      toast.success(result.data.result);
-    } else {
-      toast.error(result.error ? result.error.toString() : 'Error executing command');
-    }
+    toast.success('Container deleted');
+    router.push('/container');
   };
 
   useEffect(() => {
@@ -116,7 +118,7 @@ export function ContainerInspectView({ container }: ContainerInspectViewProps) {
     }, 5000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [container.id]);
 
   return (
     <div className="flex flex-col gap-6 w-full">
@@ -177,14 +179,20 @@ export function ContainerInspectView({ container }: ContainerInspectViewProps) {
               >
                 {!loading ? <IconPlayerStopFilled className="w-4 h-4 text-red-500" /> : <Spinner />}
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
+              {hasBackup && (
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`${basePath}/container/${container.id}/backup`} download>
+                    <IconDownload className="w-4 h-4" /> Backup herunterladen
+                  </a>
+                </Button>
+              )}
+              <DeleteContainerDialog
+                containerName={container.name}
                 disabled={isRunning}
-                onClick={async () => await invokeCommand(deleteContainer)}
-              >
-                {!loading ? <IconTrash className="w-4 h-4 text-red-500" /> : <Spinner />}
-              </Button>
+                loading={loading}
+                canRemoveData={Boolean(container.labels['qube.server.volume'])}
+                onConfirm={removeContainer}
+              />
             </div>
           </div>
         </div>
@@ -228,7 +236,7 @@ export function ContainerInspectView({ container }: ContainerInspectViewProps) {
               </CardHeader>
               <CardContent>
                 <div className="text-sm font-mono text-muted-foreground">
-                  {new Date(container.createdAt).toLocaleString()}
+                  {formatDateTime(container.createdAt)}
                 </div>
               </CardContent>
             </Card>
@@ -239,7 +247,7 @@ export function ContainerInspectView({ container }: ContainerInspectViewProps) {
               </CardHeader>
               <CardContent>
                 <div className="text-sm font-mono text-muted-foreground">
-                  {new Date(container.startedAt).toLocaleString()}
+                  {formatDateTime(container.startedAt)}
                 </div>
               </CardContent>
             </Card>

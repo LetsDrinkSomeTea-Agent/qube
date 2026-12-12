@@ -1,4 +1,4 @@
-import type { minecraftApi } from '@/lib/api';
+export type { MinecraftServerRequest as RequestType } from '@/lib/api';
 
 export interface ContainerCardProps {
   name: string;
@@ -11,6 +11,7 @@ export interface ContainerCardProps {
     'qube.server.game'?: string | undefined;
     'qube.server.name'?: string | undefined;
     'qube.server.domain'?: string | undefined;
+    'qube.server.datapath'?: string | undefined;
   };
   ports: string[];
   containerName: string;
@@ -20,5 +21,3 @@ export interface ContainerCardProps {
   startedAt: string;
   status: string;
 }
-
-export type RequestType = Parameters<typeof minecraftApi.new.post>[0];

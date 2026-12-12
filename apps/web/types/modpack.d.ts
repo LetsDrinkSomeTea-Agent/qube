@@ -1,4 +1,3 @@
-import { Mod } from 'node-curseforge';
 
 export interface Modpack {
   id: number;
@@ -19,7 +18,7 @@ export interface Modpack {
   mainFileId: number;
   latestFiles: LatestFile[];
   latestFilesIndexes: LatestFilesIndex[];
-  latestEarlyAccessFilesIndexes: any[];
+  latestEarlyAccessFilesIndexes: unknown[];
   dateCreated: string;
   dateModified: string;
   dateReleased: string;
@@ -33,7 +32,7 @@ export interface Links {
   websiteUrl: string;
   wikiUrl: string;
   issuesUrl: string;
-  sourceUrl: any;
+  sourceUrl: string | null;
 }
 
 export interface Category {
@@ -89,7 +88,7 @@ export interface LatestFile {
   downloadUrl: string;
   gameVersions: string[];
   sortableGameVersions: SortableGameVersion[];
-  dependencies: any[];
+  dependencies: unknown[];
   alternateFileId: number;
   isServerPack: boolean;
   serverPackFileId: number;

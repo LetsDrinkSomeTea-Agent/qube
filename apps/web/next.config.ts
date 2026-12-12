@@ -17,9 +17,6 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '2mb',
     },
   },
-  env: {
-    CF_API_KEY: process.env.CF_API_KEY,
-  },
 };
 
 export default nextConfig;

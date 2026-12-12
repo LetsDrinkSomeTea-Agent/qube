@@ -4,16 +4,20 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     container_name: qube-api
+    # API nur lokal veröffentlichen (OpenAPI-Doku unter /openapi); das Web spricht sie intern an
     ports:
-      - '8080:8080'
+      - '127.0.0.1:8080:8080'
     volumes:
       - '/var/run/docker.sock:/var/run/docker.sock'
-    #      - "PATH_TO_SERVERFILES:/app/server"
     environment:
-      - TRAEFIK_ENABLED=true
-      - TRAEFIK_ENTRYPOINT=web
-      - DOMAIN=qube.letsdrinksometea.de
       - NODE_ENV=production
+      - QUBE_API_TOKEN=${QUBE_API_TOKEN:?QUBE_API_TOKEN in .env setzen}
+      - TRAEFIK_ENABLED=${TRAEFIK_ENABLED:-true}
+      - TRAEFIK_ENTRYPOINT=${TRAEFIK_ENTRYPOINT:-web}
+      - TRAEFIK_CERTRESOLVER
+      - DOMAIN=${DOMAIN:-qube.letsdrinksometea.de}
+      # optional: Serverdaten als Host-Ordner statt Docker-Volume
+      - QUBE_DATA_DIR
       - CF_API_KEY
     restart: always
 
@@ -25,7 +29,13 @@ services:
     ports:
       - '3000:3000'
     environment:
-      - NEXT_PUBLIC_API_URL=http://api:8080
+      - QUBE_API_URL=http://api:8080
+      - QUBE_API_TOKEN=${QUBE_API_TOKEN:?QUBE_API_TOKEN in .env setzen}
+      # true nur, wenn ein eigener Reverse Proxy (Traefik o. ä.) davor steht und X-Forwarded-* setzt
+      - QUBE_TRUST_PROXY=${QUBE_TRUST_PROXY:-false}
+      - QUBE_ADMIN_USER=${QUBE_ADMIN_USER:-admin}
+      - QUBE_ADMIN_PASSWORD=${QUBE_ADMIN_PASSWORD:?QUBE_ADMIN_PASSWORD in .env setzen}
+      - QUBE_SESSION_SECRET=${QUBE_SESSION_SECRET:?QUBE_SESSION_SECRET in .env setzen}
       - CF_API_KEY
     depends_on:
       - api

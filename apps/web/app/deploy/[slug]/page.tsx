@@ -1,23 +1,22 @@
 import { DeployForm } from '@/components/deploy/deploy-form';
 import Navbar from '@/components/navigation/navbar';
-import { getModpack, getModpackBySlug } from '@/lib/curseforge';
+import { CurseforgeNotice } from '@/components/browse/curseforge-notice';
+import { getModpackBySlug } from '@/lib/curseforge';
+import type { Modpack } from '@/types/modpack';
 import { IconCube, IconDeviceGamepad } from '@tabler/icons-react';
 import Image from 'next/image';
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
 
-  let modpack = null;
+  let modpack: Modpack | null = null;
+  let modpackError: string | null = null;
   const isVanilla = slug === 'vanilla';
   const isBedrock = slug === 'bedrock';
   const isModpack = !isVanilla && !isBedrock;
 
   if (isModpack) {
-    try {
-      modpack = await getModpackBySlug(slug);
-    } catch (e) {
-      // Handle error or invalid slug
-    }
+    ({ data: modpack, error: modpackError } = await getModpackBySlug(slug));
   }
 
   return (
@@ -71,7 +70,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 
             {/* Right Column: Form */}
             <div className="lg:col-span-2">
-              <DeployForm slug={slug} modpack={modpack || undefined} />
+              {modpackError ? (
+                <CurseforgeNotice message={modpackError} />
+              ) : (
+                <DeployForm slug={slug} modpack={modpack || undefined} />
+              )}
             </div>
           </div>
         </div>

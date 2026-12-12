@@ -21,10 +21,10 @@ export default function Landing() {
               </div>
               <div className="space-x-4">
                 <Button asChild size="lg">
-                  <Link href="/dashboard">Jetzt Starten</Link>
+                  <Link href="/container">Jetzt Starten</Link>
                 </Button>
                 <Button variant="outline" size="lg" asChild>
-                  <Link href="https://github.com/craftainer/qube" target="_blank">
+                  <Link href="https://github.com/zaroc-dev/qube" target="_blank">
                     GitHub
                   </Link>
                 </Button>
@@ -87,7 +87,7 @@ export default function Landing() {
                   Gebaut für Geschwindigkeit
                 </h2>
                 <Button className="w-full sm:w-auto" asChild>
-                  <Link href="/dashboard">Dashboard öffnen</Link>
+                  <Link href="/container">Dashboard öffnen</Link>
                 </Button>
               </div>
               <div className="flex flex-col items-start space-y-4">
@@ -115,14 +115,6 @@ export default function Landing() {
           <p className="text-xs text-muted-foreground">
             &copy; 2026 Qube Platform. Alle Rechte vorbehalten.
           </p>
-          <nav className="flex gap-4 sm:ml-auto sm:gap-6">
-            <Link className="text-xs hover:underline underline-offset-4" href="#">
-              Impressum
-            </Link>
-            <Link className="text-xs hover:underline underline-offset-4" href="#">
-              Datenschutz
-            </Link>
-          </nav>
         </div>
       </footer>
     </div>

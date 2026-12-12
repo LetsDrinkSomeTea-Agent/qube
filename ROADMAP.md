@@ -1,0 +1,23 @@
+---
+title: qube
+desc: Game-Server per Docker verwalten (Minecraft Java/Bedrock, Scribble-rs) – Bun/Elysia-API + Next.js
+links:
+  Fork: https://github.com/LetsDrinkSomeTea-Agent/qube
+  Original: https://github.com/zaroc-dev/qube
+  Bestandsaufnahme: C24
+  Vorschau: preview:qube
+---
+
+## Phase 1 — Lauffähig und sicher
+- [x] Fork, lokal per Docker gebaut, Bestandsaufnahme C24
+- [x] Docker-Builds repariert (hoisted linker, Typfehler)
+- [~] API-Fehler: Absturz beim Löschen, Port-Suche, Log-/Exec-Ausgabe, RCON, Traefik-Port, Env-Anzeige
+- [~] Login (Einzel-Admin) + API-Token
+- [~] Serverdaten als Docker-Volume, Löschen mit Daten, Backup-Download
+- [~] Web: CurseForge ohne Key, Landing-Links, Hydration-Fehler
+- [~] README, .env.example, CI, Tests
+- [ ] CurseForge-API-Key beantragen (User)
+
+## Phase 2 — Ideen
+- [ ] Betrieb auf einem Server (Ziel klären: VPS zu klein für Minecraft)
+- [ ] Weitere Spiele

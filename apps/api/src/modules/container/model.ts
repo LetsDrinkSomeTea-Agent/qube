@@ -11,6 +11,10 @@ export namespace ContainerModel {
         t.Literal('qube.server.game'),
         t.Literal('qube.server.name'),
         t.Literal('qube.server.domain'),
+        t.Literal('qube.server.variant'),
+        t.Literal('qube.server.volume'),
+        t.Literal('qube.server.datapath'),
+        t.Literal('qube.server.datadir'),
         t.Literal('qube.port.test'),
       ]),
       t.String()
@@ -19,6 +23,7 @@ export namespace ContainerModel {
   export type qubeLabels = typeof qubeLabels.static;
 
   export const secretEnvVars = ['CF_API_KEY', 'UID', 'GID', 'EULA'];
+  export const secretEnvSuffixes = ['_KEY', '_TOKEN', '_SECRET', '_PASSWORD'];
 
   export const containerInfo = t.Object({
     name: t.String(),
@@ -54,6 +59,7 @@ export namespace ContainerModel {
 
   export const responseExec = t.Object({
     result: t.String(),
+    exitCode: t.Optional(t.Number()),
   });
   export type responseExec = typeof responseExec.static;
 

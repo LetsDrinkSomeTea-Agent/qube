@@ -24,8 +24,7 @@ export const minecraft = new Elysia({ prefix: '/minecraft' })
   .post(
     '/:id/command',
     async ({ params, body }) => {
-      const cmd = ['mc', 'rcon-cli'];
-      cmd.push(...(Array.isArray(body.cmd) ? body.cmd : body.cmd.split(' ')));
+      const cmd = await MinecraftService.buildConsoleCommand(params.id, body.cmd);
       return ContainerService.execInContainer(params.id, cmd);
     },
     {
@@ -36,6 +35,8 @@ export const minecraft = new Elysia({ prefix: '/minecraft' })
       response: {
         200: MinecraftModel.commandResponse,
         400: MinecraftModel.response,
+        403: MinecraftModel.response,
+        404: MinecraftModel.response,
         500: MinecraftModel.response,
       },
       tags: ['Minecraft'],

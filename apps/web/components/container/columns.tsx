@@ -1,4 +1,4 @@
-import { ContainerCardProps } from '@/types/contaier';
+import { ContainerCardProps } from '@/types/container';
 import { ColumnDef } from '@tanstack/react-table';
 import {
   DropdownMenu,
@@ -9,7 +9,6 @@ import {
 import {
   IconDots,
   IconPlayerPlayFilled,
-  IconPlayerStop,
   IconPlayerStopFilled,
   IconSearch,
   IconTrashFilled,
@@ -19,6 +18,58 @@ import Link from 'next/link';
 import { deleteContainer, startContainer, stopContainer } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import { Badge } from '../ui/badge';
+import { formatDateTime } from '@/lib/format';
+
+function ContainerActions({ container }: { container: ContainerCardProps }) {
+  const router = useRouter();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm">
+          <IconDots />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem>
+          <Link href={`/container/${container.id}`} className="flex items-center gap-2">
+            <IconSearch /> Inspect
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem>
+          {container.status === 'running' ? (
+            <div
+              onClick={async () => {
+                await stopContainer(container.id);
+                router.refresh();
+              }}
+              className="flex items-center gap-2"
+            >
+              <IconPlayerStopFilled /> Stop
+            </div>
+          ) : (
+            <div
+              onClick={async () => {
+                await startContainer(container.id);
+                router.refresh();
+              }}
+              className="flex items-center gap-2"
+            >
+              <IconPlayerPlayFilled /> Start
+            </div>
+          )}
+        </DropdownMenuItem>
+        <DropdownMenuItem>
+          <div
+            className="flex items-center text-red-400 gap-2"
+            onClick={() => deleteContainer(container.id).then(() => router.refresh())}
+          >
+            <IconTrashFilled /> Delete
+          </div>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 const columnDefinitions: ColumnDef<ContainerCardProps>[] = [
   {
@@ -71,62 +122,12 @@ const columnDefinitions: ColumnDef<ContainerCardProps>[] = [
   {
     accessorKey: 'createdAt',
     header: 'Created At',
-    cell: ({ getValue }) => new Date(getValue() as string).toLocaleString(),
+    cell: ({ getValue }) => formatDateTime(getValue() as string),
   },
   {
     id: 'actions',
     enableHiding: false,
-    cell: ({ row }) => {
-      const container = row.original;
-      const router = useRouter();
-      return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm">
-              <IconDots />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem>
-              <Link href={`/container/${container.id}`} className="flex items-center gap-2">
-                <IconSearch /> Inspect
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              {container.status === 'running' ? (
-                <div
-                  onClick={async () => {
-                    await stopContainer(container.id);
-                    router.refresh();
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <IconPlayerStopFilled /> Stop
-                </div>
-              ) : (
-                <div
-                  onClick={async () => {
-                    await startContainer(container.id);
-                    router.refresh();
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <IconPlayerPlayFilled /> Start
-                </div>
-              )}
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <div
-                className="flex items-center text-red-400 gap-2"
-                onClick={() => deleteContainer(container.id).then(() => router.refresh())}
-              >
-                <IconTrashFilled /> Delete
-              </div>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      );
-    },
+    cell: ({ row }) => <ContainerActions container={row.original} />,
   },
 ];
 
