@@ -21,12 +21,14 @@ const limiter = createRateLimiter({
   blockMs: 5 * 60 * 1000,
 });
 // Über alle Absender: Prüfungen nacheinander, ab vielen Fehlversuchen gebremst (keine Sperre).
+// Bewusst klein gehalten: maxQueued × maxDelayMs ≤ 20 s Wartezeit für den Admin bei einer Flut.
+// Den eigentlichen Schutz liefert das lange Passwort (mind. 12 Zeichen).
 const queue = createLoginQueue({
   hotAfterFailures: 10,
   windowMs: 10 * 60 * 1000,
-  failureDelayMs: 2000,
-  maxDelayMs: 60_000,
-  maxQueued: 50,
+  failureDelayMs: 1000,
+  maxDelayMs: 2000,
+  maxQueued: 10,
 });
 
 export async function login(_previous: LoginState, formData: FormData): Promise<LoginState> {
