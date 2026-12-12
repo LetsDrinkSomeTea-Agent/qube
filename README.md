@@ -36,7 +36,7 @@ API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
 | Variable | Wo | Bedeutung |
 |---|---|---|
 | `QUBE_API_TOKEN` | API + Web | gemeinsamer Token, Pflicht in Production (`openssl rand -hex 32`) |
-| `QUBE_ADMIN_USER` / `QUBE_ADMIN_PASSWORD` | Web | Login (Benutzer Standard `admin`) |
+| `QUBE_ADMIN_USER` / `QUBE_ADMIN_PASSWORD` | Web | Login (Benutzer Standard `admin`, Passwort mind. 12 Zeichen) |
 | `QUBE_SESSION_SECRET` | Web | signiert das Session-Cookie, ≥ 32 Zeichen |
 | `QUBE_TRUST_PROXY` | Web | `true` nur hinter eigenem Reverse Proxy (wertet dann `X-Forwarded-*` aus) |
 | `QUBE_API_URL` | Web | Adresse der API (Compose: `http://api:8080`) |

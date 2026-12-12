@@ -1,5 +1,6 @@
 // Einzel-Admin aus Umgebungsvariablen. Reiner Kern: env wird hineingegeben.
 
+export const MIN_PASSWORD_LENGTH = 12;
 const MIN_SECRET_LENGTH = 32;
 
 export interface AuthConfig {
@@ -18,6 +19,11 @@ export function readAuthConfig(env: Env = process.env): AuthConfigResult {
   const sessionSecret = env.QUBE_SESSION_SECRET;
 
   if (!password) problems.push('QUBE_ADMIN_PASSWORD fehlt');
+  // Raten wird nur gebremst, nicht gesperrt (sonst könnte jeder den Admin aussperren) –
+  // deshalb muss das Passwort selbst lang genug sein.
+  else if (password.length < MIN_PASSWORD_LENGTH) {
+    problems.push(`QUBE_ADMIN_PASSWORD ist zu kurz (mind. ${MIN_PASSWORD_LENGTH} Zeichen)`);
+  }
   if (!sessionSecret) problems.push('QUBE_SESSION_SECRET fehlt');
   else if (sessionSecret.length < MIN_SECRET_LENGTH) {
     problems.push(`QUBE_SESSION_SECRET ist zu kurz (mindestens ${MIN_SECRET_LENGTH} Zeichen)`);

@@ -25,6 +25,7 @@ const queue = createLoginQueue({
   hotAfterFailures: 10,
   windowMs: 10 * 60 * 1000,
   failureDelayMs: 2000,
+  maxDelayMs: 60_000,
   maxQueued: 50,
 });
 

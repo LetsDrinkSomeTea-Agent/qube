@@ -38,7 +38,7 @@ services:
       # true nur, wenn ein eigener Reverse Proxy (Traefik o. ä.) davor steht und X-Forwarded-* setzt
       - QUBE_TRUST_PROXY=${QUBE_TRUST_PROXY:-false}
       - QUBE_ADMIN_USER=${QUBE_ADMIN_USER:-admin}
-      - QUBE_ADMIN_PASSWORD=${QUBE_ADMIN_PASSWORD:-admin}
+      - QUBE_ADMIN_PASSWORD=${QUBE_ADMIN_PASSWORD:-admin-dev-passwort}
       - QUBE_SESSION_SECRET=${QUBE_SESSION_SECRET:-dev-secret-dev-secret-dev-secret-dev}
       - CF_API_KEY
     depends_on:

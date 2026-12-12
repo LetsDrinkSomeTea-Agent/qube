@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { createLoginQueue, LoginQueueFullError } from './login-queue';
 
-const options = { hotAfterFailures: 2, windowMs: 60_000, failureDelayMs: 1000, maxQueued: 3 };
+const options = {
+  hotAfterFailures: 2,
+  windowMs: 60_000,
+  failureDelayMs: 1000,
+  maxDelayMs: 4000,
+  maxQueued: 3,
+};
 
 describe('createLoginQueue', () => {
   test('prüft nacheinander, nie parallel', async () => {
@@ -28,6 +34,13 @@ describe('createLoginQueue', () => {
     expect(delays).toEqual([1000]);
     expect(await queue.run(async () => true)).toBe(true);
     expect(delays).toEqual([1000]);
+  });
+
+  test('Bremse verdoppelt sich je Schwelle, mit Obergrenze', async () => {
+    const delays: number[] = [];
+    const queue = createLoginQueue(options, async (ms) => void delays.push(ms));
+    for (let i = 0; i < 10; i++) await queue.run(async () => false);
+    expect(delays).toEqual([1000, 1000, 2000, 2000, 4000, 4000, 4000, 4000, 4000]);
   });
 
   test('volle Warteschlange lehnt ab', async () => {

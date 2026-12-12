@@ -2,12 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { readAuthConfig, verifyCredentials } from './credentials';
 
 const SECRET = 'x'.repeat(32);
+const PASSWORD = 'lang-genug-1234';
 
 describe('readAuthConfig', () => {
   test('liest Pflichtwerte, Benutzer defaultet auf admin', () => {
-    expect(readAuthConfig({ QUBE_ADMIN_PASSWORD: 'pw', QUBE_SESSION_SECRET: SECRET })).toEqual({
+    expect(readAuthConfig({ QUBE_ADMIN_PASSWORD: PASSWORD, QUBE_SESSION_SECRET: SECRET })).toEqual({
       ok: true,
-      config: { user: 'admin', password: 'pw', sessionSecret: SECRET },
+      config: { user: 'admin', password: PASSWORD, sessionSecret: SECRET },
     });
   });
 
@@ -19,8 +20,15 @@ describe('readAuthConfig', () => {
     });
   });
 
+  test('zu kurzes Passwort ist ein Fehler', () => {
+    const result = readAuthConfig({ QUBE_ADMIN_PASSWORD: 'kurz', QUBE_SESSION_SECRET: SECRET });
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).toContain('zu kurz');
+    expect(JSON.stringify(result)).not.toContain('kurz"');
+  });
+
   test('zu kurzes Secret ist ein Fehler und wird nicht ausgegeben', () => {
-    const result = readAuthConfig({ QUBE_ADMIN_PASSWORD: 'pw', QUBE_SESSION_SECRET: 'kurz' });
+    const result = readAuthConfig({ QUBE_ADMIN_PASSWORD: PASSWORD, QUBE_SESSION_SECRET: 'kurz' });
     expect(result.ok).toBe(false);
     expect(JSON.stringify(result)).not.toContain('kurz"');
   });
