@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // optional, z. B. für Betrieb unter einem Unterpfad (Reverse-Proxy)
+  basePath: process.env.NEXT_BASE_PATH || undefined,
   images: {
     remotePatterns: [
       {

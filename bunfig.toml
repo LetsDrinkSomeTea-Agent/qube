@@ -1,0 +1,3 @@
+[install]
+# Docker-Builds kopieren nur das Wurzel-node_modules -> Abhängigkeiten hochziehen
+linker = "hoisted"

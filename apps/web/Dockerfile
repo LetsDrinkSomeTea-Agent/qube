@@ -2,7 +2,7 @@ FROM oven/bun:1 AS base
 WORKDIR /usr/src/app
 
 FROM base AS deps
-COPY package.json bun.lock ./
+COPY package.json bun.lock bunfig.toml ./
 COPY apps/web/package.json ./apps/web/package.json
 COPY apps/api/package.json ./apps/api/package.json
 
@@ -14,6 +14,8 @@ COPY . .
 
 WORKDIR /usr/src/app/apps/web
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_BASE_PATH=
+ENV NEXT_BASE_PATH=$NEXT_BASE_PATH
 RUN bun run build
 
 FROM oven/bun:1 AS runner

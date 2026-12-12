@@ -93,7 +93,7 @@ export function ContainerInspectView({ container }: ContainerInspectViewProps) {
     const result = await executeServerCommand(container.id, command);
 
     if (result.data) {
-      toast.success(result.data.output);
+      toast.success(result.data.result);
     } else {
       toast.error(result.error ? result.error.toString() : 'Error executing command');
     }
