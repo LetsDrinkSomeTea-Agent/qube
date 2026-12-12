@@ -2,8 +2,8 @@ import { Elysia } from 'elysia';
 import { cors } from '@elysiajs/cors';
 import { openapi } from '@elysiajs/openapi';
 import { container } from './modules/container';
-import { minecraft } from './modules/minecraft';
-import { scribblers } from './modules/scribbers';
+import { games } from './modules/games';
+import { servers } from './modules/servers';
 import { health } from './modules/health';
 import { auth, getAuthStartupState } from './utils/auth';
 
@@ -25,29 +25,25 @@ export const app = new Elysia()
             description: 'APIs related to container management',
           },
           {
-            name: 'Minecraft',
-            description: 'APIs related to Minecraft server management',
-          },
-          {
-            name: 'Scribble-rs',
-            description: 'APIs related to Scribble-rs server management',
-          },
-          {
             name: 'Health',
             description: 'Liveness and readiness checks',
           },
           {
             name: 'Games',
-            description: 'APIs related to creating supported game servers',
+            description: 'Supported games and their deploy options',
+          },
+          {
+            name: 'Servers',
+            description: 'Create game servers from a game definition',
           },
         ],
       },
     })
   )
   .use(health)
-  .use(container)
-  .use(minecraft)
-  .use(scribblers);
+  .use(games)
+  .use(servers)
+  .use(container);
 
 export const GET = app.fetch;
 export const POST = app.fetch;

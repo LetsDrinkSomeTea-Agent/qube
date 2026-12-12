@@ -6,16 +6,20 @@ import { randomId } from 'elysia/utils';
 import { status } from 'elysia';
 import tar from 'tar-stream';
 import { Readable } from 'node:stream';
-import { buildTraefikLabels } from '../../utils/traefik';
+import { getGame } from '../../games';
+import { planPortSpecs } from '../../games/ports';
+import { buildAddress, getPublicHost } from '../../utils/connection';
+import type { PortMapping } from '../../utils/connection';
 import { demuxDockerStream } from '../../utils/docker-stream';
 import { parseEnvironment } from '../../utils/environment';
 import { buildBackupFileName } from '../../utils/backup';
 
 const DATA_VOLUME_PREFIX = 'qube-data-';
+const BYTES_PER_MB = 1024 * 1024;
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
 
-class NetworkService {
+export class NetworkService {
   static getNetworkName() {
     return process.env.NETWORK_NAME || 'qube-server-network';
   }
@@ -119,6 +123,36 @@ export class ContainerService {
     return labels;
   }
 
+  /** Host bindings with the spec name of their container port (ranges share one name). */
+  private static readPortMappings(
+    bindings: Docker.ContainerInspectInfo['HostConfig']['PortBindings'],
+    game: ReturnType<typeof getGame>,
+    traefik: boolean
+  ): PortMapping[] {
+    const specs = game ? planPortSpecs(game, traefik) : [];
+    const mappings: PortMapping[] = [];
+    for (const [key, hosts] of Object.entries(bindings ?? {})) {
+      const [portPart = '', protocol = 'tcp'] = key.split('/');
+      const container = Number(portPart);
+      const spec = specs.find(
+        (s) =>
+          s.protocol === protocol &&
+          container >= s.container &&
+          container < s.container + (s.count ?? 1)
+      );
+      for (const host of (hosts ?? []) as { HostPort?: string }[]) {
+        if (!host.HostPort) continue;
+        mappings.push({
+          name: spec?.name ?? `${container}/${protocol}`,
+          host: Number(host.HostPort),
+          container,
+          protocol: protocol === 'udp' ? 'udp' : 'tcp',
+        });
+      }
+    }
+    return mappings.sort((a, b) => a.host - b.host);
+  }
+
   private static async getContainerInfo(id: string): Promise<ContainerModel.containerInfo> {
     const c = docker.getContainer(id);
     let cInfo = null;
@@ -131,11 +165,12 @@ export class ContainerService {
     const image = docker.getImage(cInfo.Image);
     const imageInfo = await image.inspect();
 
-    const portBindings = cInfo.HostConfig.PortBindings;
-    const hostPorts: string[] = [];
-    for (const portBinding in portBindings) {
-      hostPorts.push(...portBindings[portBinding]!.map((pb: { HostPort: string }) => pb.HostPort));
-    }
+    const labels = cInfo.Config.Labels ?? {};
+    const game = getGame(labels['qube.server.game'] ?? '');
+    const traefik = labels['traefik.enable'] === 'true';
+    const domain = labels['qube.server.domain'] || null;
+    const portMappings = this.readPortMappings(cInfo.HostConfig.PortBindings, game, traefik);
+    const memoryLimit = cInfo.HostConfig.Memory;
 
     const attachedNetworks: string[] = [];
     const networkSettings = cInfo.NetworkSettings.Networks;
@@ -143,7 +178,7 @@ export class ContainerService {
       attachedNetworks.push(network);
     }
 
-    const filteredLabels = Object.entries(cInfo.Config.Labels)
+    const filteredLabels = Object.entries(labels)
       .filter(([key, _]) => key.startsWith('qube.'))
       .reduce(
         (obj, [key, value]) => {
@@ -154,12 +189,21 @@ export class ContainerService {
       );
 
     const containerInfo: ContainerModel.containerInfo = {
-      name: cInfo.Config.Labels['qube.server.name'] || cInfo.Name.replace('/', ''),
+      name: labels['qube.server.name'] || cInfo.Name.replace('/', ''),
       containerName: cInfo.Name.replace('/', ''),
       image: imageInfo.RepoTags ? imageInfo.RepoTags[0]! : cInfo.Image,
       id,
-      ports: hostPorts,
-      domain: cInfo.Config.Labels['qube.server.domain'] || null,
+      game: labels['qube.server.game'] ?? '',
+      gameName: game?.name ?? labels['qube.server.game'] ?? '',
+      slug: labels['qube.server.slug'] || null,
+      ports: portMappings.map((mapping) => String(mapping.host)),
+      portMappings,
+      domain,
+      address: game
+        ? buildAddress({ game, traefik, domain, publicHost: getPublicHost(), portMappings })
+        : null,
+      memoryLimitMb: memoryLimit ? Math.round(memoryLimit / BYTES_PER_MB) : null,
+      hasConsole: Boolean(game?.console),
       attachedNetworks,
       labels: filteredLabels,
       environment: parseEnvironment(cInfo.Config.Env ?? []),
@@ -174,7 +218,10 @@ export class ContainerService {
    * Persistent data lives in a named volume `qube-data-<id>` (removable via the API).
    * With QUBE_DATA_DIR set it is a bind mount below that host directory instead.
    */
-  private static buildDataStorage(serverId: string, dataPath: string) {
+  private static buildDataStorage(
+    serverId: string,
+    dataPath: string
+  ): { binds: string[]; mounts: MountConfig; labels: Record<string, string> } {
     const dataDir = process.env.QUBE_DATA_DIR;
     if (dataDir) {
       return {
@@ -206,70 +253,59 @@ export class ContainerService {
     };
   }
 
+  /** Creates the container for a resolved spec (see ServerService.deploy for how it is built). */
   static async createContainer(
-    params: ContainerModel.createContainerBody
+    spec: ContainerModel.containerSpec
   ): Promise<ContainerModel.containerInfo> {
     await this.verifyDockerConnection();
-    const randomContainerId = randomId();
-    let labels: ContainerModel.qubeLabels = {
-      'qube.server': 'true',
-      'qube.server.game': params.game,
-      'qube.server.name': params.name,
-    };
-    labels = { ...labels, ...params.labels };
-    const enviromentDict = params.environment || {};
-    const env: string[] = [];
-    for (const k in enviromentDict) {
-      env.push(`${k}=${enviromentDict[k]}`);
-    }
-    const portsDict = params.ports || {};
-    const portBindings: { [key: string]: Array<{ HostPort: string }> } = {};
-    for (const port in portsDict) {
-      // ggf port/tcp or port/udp
-      portBindings[`${portsDict[port]}`] = [{ HostPort: port }];
-    }
+    const serverId = randomId();
+    let labels: Record<string, string> = { ...spec.labels };
 
     const binds: string[] = [];
     const mounts: MountConfig = [];
-    if (params.persistentDataPath) {
-      const storage = this.buildDataStorage(randomContainerId, params.persistentDataPath);
+    if (spec.dataPath) {
+      const storage = this.buildDataStorage(serverId, spec.dataPath);
       binds.push(...storage.binds);
       mounts.push(...storage.mounts);
       labels = { ...labels, ...storage.labels };
     }
 
-    if (process.env.TRAEFIK_ENABLED === 'true') {
-      if (params.traefikPort) {
-        const traefikLabels = buildTraefikLabels({
-          slug: `${params.game}-${randomContainerId.slice(0, 4)}`,
-          port: params.traefikPort,
-        });
-        labels = { ...labels, ...traefikLabels };
-      } else {
-        console.info('Not possible to enable traefik without a defined port');
-      }
+    const portBindings: { [key: string]: Array<{ HostPort: string }> } = {};
+    for (const port of spec.portBindings) {
+      portBindings[`${port.container}/${port.protocol}`] = [{ HostPort: String(port.host) }];
+    }
+    const exposedPorts: { [key: string]: object } = {};
+    for (const port of [...spec.portBindings, ...spec.internalPorts]) {
+      exposedPorts[`${port.container}/${port.protocol}`] = {};
     }
 
     await NetworkService.ensureNetwork();
-    let containerConfig: ContainerCreateOptions = {
-      name: `qube-server-${randomContainerId}`,
-      Image: params.image,
-      Env: env,
+    const memory = spec.memoryLimitMb ? spec.memoryLimitMb * BYTES_PER_MB : undefined;
+    const containerConfig: ContainerCreateOptions = {
+      name: `qube-server-${serverId}`,
+      Image: spec.image,
+      Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
+      Cmd: spec.cmd,
       Labels: labels,
+      ExposedPorts: exposedPorts,
+      StopTimeout: spec.stopTimeoutS,
       HostConfig: {
         Binds: binds,
         Mounts: mounts,
         PortBindings: portBindings,
         NetworkMode: NetworkService.getNetworkName(),
+        // Memory = MemorySwap: a hard limit that is not stretched by swap.
+        Memory: memory,
+        MemorySwap: memory,
       },
     };
 
-    console.info(`Creating container with config: ${JSON.stringify(containerConfig, null, 2)}`);
-    await this.pullImage(params.image);
+    console.info(`Creating container ${containerConfig.name} for image ${spec.image}`);
+    await this.pullImage(spec.image);
 
     const container = await docker.createContainer(containerConfig);
 
-    if (params.startOnDeploy) return await this.startContainer(container.id);
+    if (spec.startOnDeploy) return await this.startContainer(container.id);
 
     return this.getContainerInfo(container.id);
   }
@@ -384,9 +420,7 @@ export class ContainerService {
     }
   }
 
-  static async listContainers(
-    game: ContainerModel.supportedGames | undefined = undefined
-  ): Promise<ContainerModel.containerInfo[]> {
+  static async listContainers(game?: string): Promise<ContainerModel.containerInfo[]> {
     await this.verifyDockerConnection();
     console.info(`Listing containers`);
     const label = game ? ['qube.server.game=' + game] : ['qube.server'];
@@ -461,6 +495,35 @@ export class ContainerService {
       );
     }
   }
+
+  /** Runs `input` in the game's console (e.g. RCON), as defined by the game of the container. */
+  static async runConsoleCommand(containerId: string, input: string) {
+    await this.verifyDockerConnection();
+    const labels = await this.ensureContainerIsManaged(containerId);
+    const game = getGame(labels['qube.server.game'] ?? '');
+    if (!game?.console) {
+      throw status(
+        400,
+        `This server (${game?.name ?? 'unknown game'}) has no console.` satisfies ContainerModel.response
+      );
+    }
+    return this.execInContainer(containerId, game.console.command(input));
+  }
+
+  /** Slugs of all qube servers, running or stopped. */
+  static async listSlugs(): Promise<Set<string>> {
+    await this.verifyDockerConnection();
+    const containers = await docker.listContainers({
+      all: true,
+      filters: { label: ['qube.server'] },
+    });
+    return new Set(
+      containers.flatMap((c) =>
+        c.Labels['qube.server.slug'] ? [c.Labels['qube.server.slug']] : []
+      )
+    );
+  }
+
   /** Streams the server's data directory as tar archive (works for stopped containers, too). */
   static async backupData(containerId: string) {
     await this.verifyDockerConnection();

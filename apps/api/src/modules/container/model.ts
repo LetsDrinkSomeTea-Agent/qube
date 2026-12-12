@@ -1,9 +1,6 @@
 import { t } from 'elysia';
 
 export namespace ContainerModel {
-  export const supportedGames = t.Union([t.Literal('minecraft'), t.Literal('scribblers')]);
-  export type supportedGames = typeof supportedGames.static;
-
   export const qubeLabels = t.Partial(
     t.Record(
       t.Union([
@@ -11,7 +8,7 @@ export namespace ContainerModel {
         t.Literal('qube.server.game'),
         t.Literal('qube.server.name'),
         t.Literal('qube.server.domain'),
-        t.Literal('qube.server.variant'),
+        t.Literal('qube.server.slug'),
         t.Literal('qube.server.volume'),
         t.Literal('qube.server.datapath'),
         t.Literal('qube.server.datadir'),
@@ -23,15 +20,29 @@ export namespace ContainerModel {
   export type qubeLabels = typeof qubeLabels.static;
 
   export const secretEnvVars = ['CF_API_KEY', 'UID', 'GID', 'EULA'];
-  export const secretEnvSuffixes = ['_KEY', '_TOKEN', '_SECRET', '_PASSWORD'];
+  export const secretEnvSuffixes = ['_KEY', '_TOKEN', '_SECRET', '_PASSWORD', '_PASS'];
+
+  export const portMapping = t.Object({
+    name: t.String(),
+    host: t.Number(),
+    container: t.Number(),
+    protocol: t.Union([t.Literal('tcp'), t.Literal('udp')]),
+  });
 
   export const containerInfo = t.Object({
     name: t.String(),
     containerName: t.String(),
     id: t.String(),
     image: t.String(),
+    game: t.String(),
+    gameName: t.String(),
+    slug: t.Nullable(t.String()),
     ports: t.Array(t.String()),
+    portMappings: t.Array(portMapping),
     domain: t.Nullable(t.String()),
+    address: t.Nullable(t.String()),
+    memoryLimitMb: t.Nullable(t.Number()),
+    hasConsole: t.Boolean(),
     attachedNetworks: t.Array(t.String()),
     labels: qubeLabels,
     environment: t.Record(t.String(), t.String()),
@@ -41,21 +52,30 @@ export namespace ContainerModel {
   });
   export type containerInfo = typeof containerInfo.static;
 
-  export const createContainerBody = t.Object({
-    name: t.String(),
-    image: t.String(),
-    game: supportedGames,
-    persistentDataPath: t.Optional(t.String()),
-    environment: t.Optional(t.Record(t.String(), t.String())),
-    labels: t.Optional(t.Record(t.String(), t.String())),
-    ports: t.Optional(t.Record(t.String(), t.String())), // HostPort:ContainerPort
-    traefikPort: t.Optional(t.String()),
-    startOnDeploy: t.Optional(t.Boolean({ default: false })),
-  });
-  export type createContainerBody = typeof createContainerBody.static;
+  /** Everything needed to create a server container; built from a game definition. */
+  export interface containerSpec {
+    name: string;
+    image: string;
+    labels: Record<string, string>;
+    env: Record<string, string>;
+    cmd?: string[];
+    /** Published host ports. */
+    portBindings: { host: number; container: number; protocol: 'tcp' | 'udp' }[];
+    /** Container ports that are only reachable inside the server network. */
+    internalPorts: { container: number; protocol: 'tcp' | 'udp' }[];
+    dataPath?: string;
+    memoryLimitMb?: number;
+    stopTimeoutS?: number;
+    startOnDeploy: boolean;
+  }
 
   export const response = t.String();
   export type response = typeof response.static;
+
+  export const commandBody = t.Object({
+    cmd: t.String({ minLength: 1 }),
+  });
+  export type commandBody = typeof commandBody.static;
 
   export const responseExec = t.Object({
     result: t.String(),

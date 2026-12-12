@@ -21,6 +21,7 @@ describe('parseEnvironment', () => {
     const env = parseEnvironment([
       'CF_API_KEY=secret',
       'RCON_PASSWORD=secret',
+      'SERVER_PASS=secret',
       'GITHUB_TOKEN=secret',
       'APP_SECRET=secret',
       'EULA=TRUE',
@@ -35,6 +36,8 @@ describe('isSecretEnvVar', () => {
   test('matches names by list and by suffix', () => {
     expect(isSecretEnvVar('CF_API_KEY')).toBe(true);
     expect(isSecretEnvVar('RCON_PASSWORD')).toBe(true);
+    expect(isSecretEnvVar('SERVER_PASS')).toBe(true);
+    expect(isSecretEnvVar('BYPASS')).toBe(false);
     expect(isSecretEnvVar('KEYBOARD')).toBe(false);
     expect(isSecretEnvVar('MEMORY')).toBe(false);
   });

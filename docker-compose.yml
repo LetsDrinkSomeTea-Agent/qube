@@ -1,10 +1,15 @@
+# qube – Produktivbetrieb. Konfiguration in .env (Vorlage: .env.example).
+#   Web-UI:        https://${DOMAIN}
+#   Game-Server:   <server>.${DOMAIN}:<port>  bzw. https://<server>.${DOMAIN} (Web-Spiele)
+# DNS: A-Records für ${DOMAIN} und *.${DOMAIN} auf diesen Host.
+
 services:
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     container_name: qube-api
-    # API nur lokal veröffentlichen (OpenAPI-Doku unter /openapi); das Web spricht sie intern an
+    # nur lokal veröffentlicht (OpenAPI-Doku unter /openapi); das Web spricht die API intern an
     ports:
       - '127.0.0.1:8080:8080'
     volumes:
@@ -12,14 +17,16 @@ services:
     environment:
       - NODE_ENV=production
       - QUBE_API_TOKEN=${QUBE_API_TOKEN:?QUBE_API_TOKEN in .env setzen}
+      - DOMAIN=${DOMAIN:?DOMAIN in .env setzen}
+      - QUBE_PUBLIC_HOST
       - TRAEFIK_ENABLED=${TRAEFIK_ENABLED:-true}
-      - TRAEFIK_ENTRYPOINT=${TRAEFIK_ENTRYPOINT:-web}
-      - TRAEFIK_CERTRESOLVER
-      - DOMAIN=${DOMAIN:-qube.letsdrinksometea.de}
+      - TRAEFIK_ENTRYPOINT=websecure
+      - TRAEFIK_CERTRESOLVER=le
+      - NETWORK_NAME=qube-server-network
       # optional: Serverdaten als Host-Ordner statt Docker-Volume
       - QUBE_DATA_DIR
       - CF_API_KEY
-    restart: always
+    restart: unless-stopped
 
   web:
     build:
@@ -27,41 +34,65 @@ services:
       dockerfile: apps/web/Dockerfile
     container_name: qube-web
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     environment:
       - QUBE_API_URL=http://api:8080
       - QUBE_API_TOKEN=${QUBE_API_TOKEN:?QUBE_API_TOKEN in .env setzen}
-      # true nur, wenn ein eigener Reverse Proxy (Traefik o. ä.) davor steht und X-Forwarded-* setzt
-      - QUBE_TRUST_PROXY=${QUBE_TRUST_PROXY:-false}
+      # Traefik steht davor und setzt X-Forwarded-*
+      - QUBE_TRUST_PROXY=${QUBE_TRUST_PROXY:-true}
       - QUBE_ADMIN_USER=${QUBE_ADMIN_USER:-admin}
       - QUBE_ADMIN_PASSWORD=${QUBE_ADMIN_PASSWORD:?QUBE_ADMIN_PASSWORD in .env setzen}
       - QUBE_SESSION_SECRET=${QUBE_SESSION_SECRET:?QUBE_SESSION_SECRET in .env setzen}
       - CF_API_KEY
-    depends_on:
-      - api
-    restart: always
-
-  traefik:
-    image: traefik:v3.6
-    command:
-      - '--api.insecure=true'
-      - '--providers.docker=true'
-      - '--entrypoints.web.address=:80'
-      - '--providers.docker.exposedbydefault=false'
-    #      - "--providers.docker.network=qube-server-network"
-    ports:
-      - '80:80'
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
     labels:
       - 'traefik.enable=true'
-      ## HTTP Routers
-      - 'traefik.http.routers.traefik-rtr.rule=Host(`traefik.qube.letsdrinksometea.de`)'
-      - 'traefik.http.routers.traefik-rtr.entrypoints=web' # Defined in traefik.yaml
-      - 'traefik.http.routers.traefik-rtr.service=api@internal'
+      - 'traefik.http.routers.qube-web.rule=Host(`${DOMAIN}`)'
+      - 'traefik.http.routers.qube-web.entrypoints=websecure'
+      - 'traefik.http.routers.qube-web.tls.certresolver=le'
+      - 'traefik.http.services.qube-web.loadbalancer.server.port=3000'
+    networks:
+      - default
+      - qube-server-network
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  traefik:
+    image: traefik:v3.8
+    container_name: qube-traefik
+    command:
+      - '--providers.docker=true'
+      - '--providers.docker.exposedbydefault=false'
+      - '--providers.docker.network=qube-server-network'
+      - '--entrypoints.web.address=:80'
+      - '--entrypoints.web.http.redirections.entrypoint.to=websecure'
+      - '--entrypoints.web.http.redirections.entrypoint.scheme=https'
+      - '--entrypoints.websecure.address=:443'
+      # Let's Encrypt per DNS-01: funktioniert auch hinter NAT und für Wildcard-Zertifikate (*.${DOMAIN})
+      - '--certificatesresolvers.le.acme.email=${ACME_EMAIL:?ACME_EMAIL in .env setzen}'
+      - '--certificatesresolvers.le.acme.storage=/acme/acme.json'
+      - '--certificatesresolvers.le.acme.dnschallenge.provider=${ACME_DNS_PROVIDER:-hetzner}'
+      - '--certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53,9.9.9.9:53'
+      - '--certificatesresolvers.le.acme.caserver=${ACME_CA_SERVER:-https://acme-v02.api.letsencrypt.org/directory}'
+    ports:
+      - '${TRAEFIK_HTTP_PORT:-80}:80'
+      - '${TRAEFIK_HTTPS_PORT:-443}:443'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik-acme:/acme
+    environment:
+      # Zugang zum DNS-Provider (Name der Variable je Provider, siehe Traefik-Doku „DNS providers“)
+      - HETZNER_API_TOKEN
     networks:
       - qube-server-network
+    restart: unless-stopped
+
+volumes:
+  traefik-acme:
 
 networks:
+  # Netzwerk der Game-Server; die API erkennt es am Label und hängt neue Server hier an
   qube-server-network:
-    external: true
+    name: qube-server-network
+    labels:
+      qube.network: servers

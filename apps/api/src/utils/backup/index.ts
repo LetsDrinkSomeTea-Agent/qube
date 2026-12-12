@@ -1,10 +1,4 @@
-function slugify(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug || 'server';
-}
+import { slugify } from '../slug';
 
 function formatTimestamp(date: Date): string {
   const iso = date.toISOString(); // 2026-12-12T17:54:07.090Z (UTC)

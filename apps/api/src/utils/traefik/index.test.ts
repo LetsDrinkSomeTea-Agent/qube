@@ -1,45 +1,43 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { buildTraefikLabels } from '.';
+import { describe, expect, test } from 'bun:test';
+import { buildTraefikLabels, isTraefikActive } from '.';
 
-const ENV_KEYS = ['TRAEFIK_ENTRYPOINT', 'TRAEFIK_CERTRESOLVER', 'DOMAIN'] as const;
-const originalEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
+const env = { TRAEFIK_ENTRYPOINT: 'websecure', DOMAIN: 'example.com' };
+const params = { slug: 'x', domain: 'x.example.com', port: 8080, network: 'qube-net' };
 
-beforeEach(() => {
-  process.env.TRAEFIK_ENTRYPOINT = 'websecure';
-  process.env.DOMAIN = 'example.com';
-  delete process.env.TRAEFIK_CERTRESOLVER;
-});
-
-afterEach(() => {
-  for (const key of ENV_KEYS) {
-    if (originalEnv[key] === undefined) delete process.env[key];
-    else process.env[key] = originalEnv[key];
-  }
+describe('isTraefikActive', () => {
+  test('needs the switch and a domain', () => {
+    expect(isTraefikActive({ TRAEFIK_ENABLED: 'true', DOMAIN: 'example.com' })).toBe(true);
+    expect(isTraefikActive({ TRAEFIK_ENABLED: 'true' })).toBe(false);
+    expect(isTraefikActive({ DOMAIN: 'example.com' })).toBe(false);
+    expect(isTraefikActive({ TRAEFIK_ENABLED: 'false', DOMAIN: 'example.com' })).toBe(false);
+  });
 });
 
 describe('buildTraefikLabels', () => {
-  test('strips the protocol suffix from the port', () => {
-    const labels = buildTraefikLabels({ slug: 'scribblers-ab12', port: '8080/tcp' });
-    expect(labels['traefik.http.services.scribblers-ab12-svc.loadBalancer.server.port']).toBe(
-      '8080'
-    );
-  });
-
-  test('accepts a plain port', () => {
-    const labels = buildTraefikLabels({ slug: 'x', port: '3000' });
-    expect(labels['traefik.http.services.x-svc.loadBalancer.server.port']).toBe('3000');
-  });
-
-  test('sets router rule and domain label for the sub-domain', () => {
-    const labels = buildTraefikLabels({ slug: 'x', port: '3000' });
+  test('routes the host to the service port on the server network', () => {
+    const labels = buildTraefikLabels(params, env);
+    expect(labels['traefik.enable']).toBe('true');
+    expect(labels['traefik.docker.network']).toBe('qube-net');
     expect(labels['traefik.http.routers.x-rtr.rule']).toBe('Host(`x.example.com`)');
-    expect(labels['qube.server.domain']).toBe('x.example.com');
+    expect(labels['traefik.http.routers.x-rtr.entrypoints']).toBe('websecure');
+    expect(labels['traefik.http.routers.x-rtr.service']).toBe('x-svc');
+    expect(labels['traefik.http.services.x-svc.loadBalancer.server.port']).toBe('8080');
   });
 
-  test('adds the cert resolver only when configured', () => {
-    const key = 'traefik.http.routers.x-rtr.tls.certresolver';
-    expect(buildTraefikLabels({ slug: 'x', port: '1' })[key]).toBeUndefined();
-    process.env.TRAEFIK_CERTRESOLVER = 'le';
-    expect(buildTraefikLabels({ slug: 'x', port: '1' })[key]).toBe('le');
+  test('enables TLS without a resolver', () => {
+    const labels = buildTraefikLabels(params, env);
+    expect(labels['traefik.http.routers.x-rtr.tls']).toBe('true');
+    expect(labels['traefik.http.routers.x-rtr.tls.certresolver']).toBeUndefined();
+    expect(labels['traefik.http.routers.x-rtr.tls.domains[0].main']).toBeUndefined();
+  });
+
+  test('requests the wildcard certificate with a resolver', () => {
+    const labels = buildTraefikLabels(params, { ...env, TRAEFIK_CERTRESOLVER: 'le' });
+    expect(labels['traefik.http.routers.x-rtr.tls.certresolver']).toBe('le');
+    expect(labels['traefik.http.routers.x-rtr.tls.domains[0].main']).toBe('*.example.com');
+  });
+
+  test('refuses to build labels without an entrypoint', () => {
+    expect(() => buildTraefikLabels(params, { DOMAIN: 'example.com' })).toThrow();
   });
 });

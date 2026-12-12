@@ -4,21 +4,6 @@ import { ContainerModel } from './model';
 import { ContainerService } from './service';
 
 export const container = new Elysia({ prefix: '/container' })
-  .post(
-    '/new',
-    async ({ body }) => {
-      return ContainerService.createContainer(body);
-    },
-    {
-      body: ContainerModel.createContainerBody,
-      response: {
-        201: ContainerModel.containerInfo,
-        400: ContainerModel.response,
-        500: ContainerModel.response,
-      },
-      tags: ['Container'],
-    }
-  )
   .get(
     '/:id',
     ({ params }) => {
@@ -192,6 +177,26 @@ export const container = new Elysia({ prefix: '/container' })
     }
   )
   .post(
+    '/:id/command',
+    ({ body, params }) => {
+      return ContainerService.runConsoleCommand(params.id, body.cmd);
+    },
+    {
+      params: t.Object({
+        id: t.String(),
+      }),
+      body: ContainerModel.commandBody,
+      response: {
+        200: ContainerModel.responseExec,
+        400: ContainerModel.response,
+        403: ContainerModel.response,
+        404: ContainerModel.response,
+        500: ContainerModel.response,
+      },
+      tags: ['Container'],
+    }
+  )
+  .post(
     '/:id/files',
     ({ body, params }) => {
       return ContainerService.putFiles(params.id, body.targetPath, body.files);
@@ -220,7 +225,7 @@ export const container = new Elysia({ prefix: '/container' })
     },
     {
       query: t.Object({
-        game: t.Optional(ContainerModel.supportedGames),
+        game: t.Optional(t.String({ description: 'Game id, see GET /games' })),
       }),
       response: {
         200: t.Array(ContainerModel.containerInfo),

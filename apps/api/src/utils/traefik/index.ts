@@ -1,34 +1,40 @@
-import { status, t } from 'elysia';
+import { status } from 'elysia';
 
-const buildTraefikLabelsParams = t.Object({
-  slug: t.String(),
-  port: t.String(),
-});
-type buildTraefikLabelsParams = typeof buildTraefikLabelsParams.static;
+type Env = Record<string, string | undefined>;
 
-export function buildTraefikLabels(params: buildTraefikLabelsParams) {
-  const entrypoint = process.env.TRAEFIK_ENTRYPOINT;
-  const tlDomain = process.env.DOMAIN;
+/** Traefik routing needs the switch and a base domain to build `<slug>.<DOMAIN>` hosts. */
+export function isTraefikActive(env: Env = process.env): boolean {
+  return env.TRAEFIK_ENABLED === 'true' && Boolean(env.DOMAIN);
+}
 
-  if (!entrypoint || !tlDomain)
-    throw status(400, 'Traefik is not properly configured on the server');
+/**
+ * Router, TLS and service labels for a web game at https://<domain>.
+ * With a cert resolver the router requests the wildcard certificate `*.<DOMAIN>`, so each
+ * new server needs no certificate of its own (Let's Encrypt rate limits).
+ */
+export function buildTraefikLabels(
+  params: { slug: string; domain: string; port: number; network: string },
+  env: Env = process.env
+): Record<string, string> {
+  const entrypoint = env.TRAEFIK_ENTRYPOINT;
+  if (!entrypoint || !env.DOMAIN) {
+    throw status(500, 'Traefik is not properly configured on the server');
+  }
 
-  const certresolver = process.env.TRAEFIK_CERTRESOLVER;
-
+  const router = `traefik.http.routers.${params.slug}-rtr`;
   const service = `${params.slug}-svc`;
-  const router = `${params.slug}-rtr`;
-  const domain = `${params.slug}.${tlDomain}`;
-  const [containerPort] = params.port.split('/'); // '8080/tcp' -> '8080'
-
-  const traefikLabels: { [key: string]: string } = {};
-  traefikLabels['traefik.enable'] = 'true';
-  traefikLabels['traefik.http.routers.' + router + '.entrypoints'] = entrypoint;
-  traefikLabels['traefik.http.routers.' + router + '.rule'] = `Host(\`${domain}\`)`;
-  if (certresolver)
-    traefikLabels['traefik.http.routers.' + router + '.tls.certresolver'] = certresolver;
-  traefikLabels['traefik.http.routers.' + router + '.service'] = service;
-  traefikLabels['traefik.http.services.' + service + '.loadBalancer.server.port'] = containerPort!;
-  traefikLabels['qube.server.domain'] = domain;
-
-  return traefikLabels;
+  const labels: Record<string, string> = {
+    'traefik.enable': 'true',
+    'traefik.docker.network': params.network,
+    [`${router}.entrypoints`]: entrypoint,
+    [`${router}.rule`]: `Host(\`${params.domain}\`)`,
+    [`${router}.tls`]: 'true',
+    [`${router}.service`]: service,
+    [`traefik.http.services.${service}.loadBalancer.server.port`]: String(params.port),
+  };
+  if (env.TRAEFIK_CERTRESOLVER) {
+    labels[`${router}.tls.certresolver`] = env.TRAEFIK_CERTRESOLVER;
+    labels[`${router}.tls.domains[0].main`] = `*.${env.DOMAIN}`;
+  }
+  return labels;
 }
