@@ -45,9 +45,9 @@ export function DeleteContainerDialog({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Container löschen?</AlertDialogTitle>
+          <AlertDialogTitle>Delete container?</AlertDialogTitle>
           <AlertDialogDescription>
-            „{containerName}“ wird entfernt. Das lässt sich nicht rückgängig machen.
+            “{containerName}” will be removed. This cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {canRemoveData && (
@@ -57,16 +57,16 @@ export function DeleteContainerDialog({
               checked={removeData}
               onCheckedChange={(checked) => setRemoveData(checked === true)}
             />
-            <Label htmlFor="remove-data">Serverdaten ebenfalls löschen</Label>
+            <Label htmlFor="remove-data">Also delete server data</Label>
           </div>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={() => onConfirm(canRemoveData && removeData)}
           >
-            Löschen
+            Delete
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

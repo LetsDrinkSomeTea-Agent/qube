@@ -86,7 +86,10 @@ export default async function ModpackPage({ params }: { params: Promise<{ id: st
             </div>
 
             <div className="flex flex-col gap-2 w-full md:w-auto shrink-0">
-              <Link href={`/deploy/${modpack.slug}`} className="w-full md:w-auto">
+              <Link
+                href={`/deploy/minecraft-java?modpack=${encodeURIComponent(modpack.slug)}`}
+                className="w-full md:w-auto"
+              >
                 <Button>Deploy</Button>
               </Link>
               <div className="flex gap-2">

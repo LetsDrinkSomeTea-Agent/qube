@@ -5,7 +5,7 @@ const FORWARDED_HEADERS = ['content-type', 'content-disposition', 'content-lengt
 
 // Kein treaty: der Tar-Stream wird unverändert durchgereicht statt gepuffert.
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await getSession())) return Response.json({ error: 'Nicht angemeldet' }, { status: 401 });
+  if (!(await getSession())) return Response.json({ error: 'Not signed in' }, { status: 401 });
 
   const { id } = await params;
   let upstream: Response;
@@ -16,12 +16,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     });
   } catch (cause) {
     console.error('Backup request failed:', cause);
-    return Response.json({ error: 'API nicht erreichbar' }, { status: 502 });
+    return Response.json({ error: 'API not reachable' }, { status: 502 });
   }
 
   if (!upstream.ok) {
     return Response.json(
-      { error: `Backup fehlgeschlagen (HTTP ${upstream.status})` },
+      { error: `Backup failed (HTTP ${upstream.status})` },
       { status: upstream.status }
     );
   }

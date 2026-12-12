@@ -18,15 +18,15 @@ export function readAuthConfig(env: Env = process.env): AuthConfigResult {
   const password = env.QUBE_ADMIN_PASSWORD;
   const sessionSecret = env.QUBE_SESSION_SECRET;
 
-  if (!password) problems.push('QUBE_ADMIN_PASSWORD fehlt');
+  if (!password) problems.push('QUBE_ADMIN_PASSWORD is missing');
   // Raten wird nur gebremst, nicht gesperrt (sonst könnte jeder den Admin aussperren) –
   // deshalb muss das Passwort selbst lang genug sein.
   else if (password.length < MIN_PASSWORD_LENGTH) {
-    problems.push(`QUBE_ADMIN_PASSWORD ist zu kurz (mind. ${MIN_PASSWORD_LENGTH} Zeichen)`);
+    problems.push(`QUBE_ADMIN_PASSWORD is too short (at least ${MIN_PASSWORD_LENGTH} characters)`);
   }
-  if (!sessionSecret) problems.push('QUBE_SESSION_SECRET fehlt');
+  if (!sessionSecret) problems.push('QUBE_SESSION_SECRET is missing');
   else if (sessionSecret.length < MIN_SECRET_LENGTH) {
-    problems.push(`QUBE_SESSION_SECRET ist zu kurz (mindestens ${MIN_SECRET_LENGTH} Zeichen)`);
+    problems.push(`QUBE_SESSION_SECRET is too short (at least ${MIN_SECRET_LENGTH} characters)`);
   }
 
   if (problems.length > 0 || !password || !sessionSecret) return { ok: false, problems };

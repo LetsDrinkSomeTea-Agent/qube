@@ -1,10 +1,13 @@
 # QUBE (Quick Unified Block Engine)
 
-Game-Server per Docker starten und verwalten – über eine Weboberfläche oder die REST-API.
+Game-Server per Docker mit einem Klick bereitstellen – über eine Weboberfläche oder die REST-API.
+Jeder Server bekommt eine eigene Adresse `<name>.<DOMAIN>` (Port wird automatisch gewählt),
+Web-Spiele laufen über Traefik mit HTTPS unter `https://<name>.<DOMAIN>`.
 
-Unterstützt: **Minecraft Java** (Vanilla, CurseForge-Modpacks), **Minecraft Bedrock**, **Scribble-rs**.
-Funktionen: Server anlegen, starten/stoppen/neu starten, Logs, Minecraft-Befehle (RCON), Dateien hochladen,
-Backup herunterladen (tar), Löschen inkl. Daten.
+Unterstützt: **Minecraft Java** (Vanilla, CurseForge-Modpacks), **Minecraft Bedrock**, **Valheim**, **Terraria**,
+**Factorio**, **Scribble-rs**. Neue Spiele sind eine Datei im Code – siehe [apps/api/GAMES.md](apps/api/GAMES.md).
+Funktionen: Server anlegen, starten/stoppen/neu starten, Logs, Konsole (RCON, wo das Spiel es kann), Dateien hochladen,
+Backup herunterladen (tar), Löschen inkl. Daten, Speicherlimit je Server.
 
 ## Aufbau
 
@@ -12,20 +15,20 @@ Backup herunterladen (tar), Löschen inkl. Daten.
 |---|---|---|
 | API | `apps/api` | Bun, Elysia, dockerode – spricht über `/var/run/docker.sock` mit Docker |
 | Web | `apps/web` | Next.js 16, shadcn/ui – ruft die API nur serverseitig auf |
-| Traefik | `docker-compose.yml` | optional, Subdomains für Web-Spiele (`<spiel>-<id>.<DOMAIN>`) |
+| Traefik | `docker-compose.yml` | HTTPS (Let's Encrypt, DNS-01, Wildcard) für Web-UI und Web-Spiele |
 
 Jeder Server ist ein Container mit Labels `qube.server*`; seine Daten liegen in einem Docker-Volume
 `qube-data-<id>` (oder unter `QUBE_DATA_DIR`). Alle Server hängen am Netzwerk `qube-server-network`.
+Spiele, die keine Web-Spiele sind, erreicht man direkt über `<name>.<DOMAIN>:<port>` – die Ports müssen in der
+Firewall des Hosts offen sein.
 
 ## Start
 
-```sh
-cp .env.example .env        # Werte setzen (Token, Passwort, Session-Secret)
-docker network create qube-server-network   # einmalig, für Traefik
-docker compose up -d --build
-```
+1. DNS: A-Records `DOMAIN` und `*.DOMAIN` auf den Host (z. B. `qube.example.org` und `*.qube.example.org`).
+2. `cp .env.example .env` und ausfüllen (Domain, Token, Passwort, Session-Secret, ACME/DNS-Provider).
+3. `docker compose up -d --build`
 
-Weboberfläche: http://localhost:3000 (Login mit `QUBE_ADMIN_USER` / `QUBE_ADMIN_PASSWORD`).
+Weboberfläche: `https://<DOMAIN>` (Login mit `QUBE_ADMIN_USER` / `QUBE_ADMIN_PASSWORD`), lokal auch http://localhost:3000.
 API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
 
 > **Sicherheit:** Die API steuert Docker und hat damit Root-Rechte auf dem Host. Sie verlangt einen Bearer-Token
@@ -42,7 +45,12 @@ API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
 | `QUBE_API_URL` | Web | Adresse der API (Compose: `http://api:8080`) |
 | `NEXT_BASE_PATH` | Web (Build-Arg) | optional, Betrieb unter Unterpfad, z. B. `/qube` |
 | `CF_API_KEY` | API + Web | CurseForge-Key für die Modpack-Suche; in `.env` in einfache Anführungszeichen (enthält `$`) |
-| `TRAEFIK_ENABLED`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`, `DOMAIN` | API | Traefik-Routing für Web-Spiele |
+| `DOMAIN` | alle | Web-UI unter `DOMAIN`, Server unter `<name>.DOMAIN` |
+| `QUBE_PUBLIC_HOST` | API | Host in Adressen, wenn keine `DOMAIN` gesetzt ist (Standard `localhost`) |
+| `ACME_EMAIL`, `ACME_DNS_PROVIDER`, `HETZNER_API_TOKEN` | Traefik | Let's Encrypt per DNS-01 ([Provider](https://doc.traefik.io/traefik/https/acme/#providers); Zugangsvariable je Provider) |
+| `ACME_CA_SERVER` | Traefik | z. B. Staging-CA zum Testen |
+| `TRAEFIK_HTTP_PORT` / `TRAEFIK_HTTPS_PORT` | Traefik | abweichende Host-Ports (Standard 80/443) |
+| `TRAEFIK_ENABLED` | API | `false`: Web-Spiele über Host-Port statt Traefik |
 | `QUBE_DATA_DIR` | API | optional: Serverdaten als Host-Ordner statt Volume (wird beim Löschen nicht entfernt) |
 | `NETWORK_NAME` | API | Netzwerk der Server (Standard `qube-server-network`) |
 | `PORT` | API | Port der API (Standard 8080) |

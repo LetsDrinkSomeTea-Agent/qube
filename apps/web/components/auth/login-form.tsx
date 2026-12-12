@@ -14,7 +14,7 @@ export function LoginForm({ next }: { next: string }) {
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="next" value={next} />
       <div className="flex flex-col gap-2">
-        <Label htmlFor="username">Benutzername</Label>
+        <Label htmlFor="username">Username</Label>
         <Input
           id="username"
           name="username"
@@ -25,7 +25,7 @@ export function LoginForm({ next }: { next: string }) {
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="password">Passwort</Label>
+        <Label htmlFor="password">Password</Label>
         <Input
           id="password"
           name="password"
@@ -41,7 +41,7 @@ export function LoginForm({ next }: { next: string }) {
       )}
       <Button type="submit" disabled={pending}>
         {pending && <Spinner />}
-        Anmelden
+        Sign in
       </Button>
     </form>
   );

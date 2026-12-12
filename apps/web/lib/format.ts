@@ -1,7 +1,7 @@
 // Feste Zeitzone und Locale: Server (UTC) und Browser müssen identisch rendern,
 // sonst gibt es Hydration-Fehler (React #418).
 
-const LOCALE = 'de-DE';
+const LOCALE = 'en-GB';
 const TIME_ZONE = 'Europe/Berlin';
 
 const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, {

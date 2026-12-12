@@ -1,4 +1,4 @@
-import { ContainerCardProps } from '@/types/container';
+import type { ContainerInfo } from '@/types/container';
 import { ColumnDef } from '@tanstack/react-table';
 import {
   DropdownMenu,
@@ -19,8 +19,9 @@ import { deleteContainer, startContainer, stopContainer } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import { Badge } from '../ui/badge';
 import { formatDateTime } from '@/lib/format';
+import { ConnectionAddress } from './connection-address';
 
-function ContainerActions({ container }: { container: ContainerCardProps }) {
+function ContainerActions({ container }: { container: ContainerInfo }) {
   const router = useRouter();
   return (
     <DropdownMenu>
@@ -71,7 +72,7 @@ function ContainerActions({ container }: { container: ContainerCardProps }) {
   );
 }
 
-const columnDefinitions: ColumnDef<ContainerCardProps>[] = [
+const columnDefinitions: ColumnDef<ContainerInfo>[] = [
   {
     accessorKey: 'name',
     header: 'Name',
@@ -87,20 +88,14 @@ const columnDefinitions: ColumnDef<ContainerCardProps>[] = [
     },
   },
   {
-    id: 'serverid',
-    header: 'Server ID',
-    cell: ({ row }) => {
-      return <span className="font-mono">{row.original.containerName || 'N/A'}</span>;
-    },
+    id: 'game',
+    header: 'Game',
+    cell: ({ row }) => <span className="font-medium">{row.original.gameName}</span>,
   },
   {
-    id: 'Game',
-    header: 'Game',
-    cell: ({ row }) => {
-      return (
-        <span className="font-medium">{row.original.labels['qube.server.game'] || 'N/A'}</span>
-      );
-    },
+    id: 'address',
+    header: 'Address',
+    cell: ({ row }) => <ConnectionAddress address={row.original.address} />,
   },
   {
     accessorKey: 'image',

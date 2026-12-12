@@ -6,12 +6,18 @@ import { SoftwareCard } from '@/components/browse/software-card';
 import { Input } from '@/components/ui/input';
 import { getMods, searchModpacks } from '@/lib/curseforge';
 import { Modpack } from '@/types/modpack';
-import { IconCube, IconDeviceGamepad } from '@tabler/icons-react';
+import { getGameIcon } from '@/components/games/game-icons';
+import type { GameInfo } from '@/lib/game-form';
 import { useEffect, useState } from 'react';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
-export function BrowseView() {
+interface BrowseViewProps {
+  games: GameInfo[];
+  gamesError: string | null;
+}
+
+export function BrowseView({ games, gamesError }: BrowseViewProps) {
   const [modpacks, setModpacks] = useState<Modpack[]>();
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState<string>('');
@@ -36,50 +42,68 @@ export function BrowseView() {
 
   return (
     <main className="flex-1 container mx-auto px-4 py-8">
-      <div className="flex flex-col space-y-6">
-        <div className="flex flex-col space-y-2">
+      <div className="flex flex-col space-y-10">
+        <section className="flex flex-col space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Deploy a server</h1>
+            <p className="text-muted-foreground">Pick a game to set up a new server.</p>
+          </div>
+
+          {gamesError && (
+            <div role="alert" className="bg-destructive/15 text-destructive p-4 rounded-md">
+              Could not load games: {gamesError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+            {games.map((game) => (
+              <SoftwareCard
+                key={game.id}
+                title={game.name}
+                description={game.description}
+                icon={getGameIcon(game.id)}
+                category={game.category}
+                href={`/deploy/${game.id}`}
+              />
+            ))}
+            {!gamesError && games.length === 0 && (
+              <div className="col-span-full text-center py-12 text-muted-foreground">
+                No games available.
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="flex flex-col space-y-6">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Browse Modpacks</h1>
+              <h2 className="text-2xl font-bold tracking-tight">Minecraft modpacks</h2>
               <p className="text-muted-foreground">
-                Entdecke und installiere deine Lieblings-Modpacks mit einem Klick.
+                Find a CurseForge modpack and deploy it as a Minecraft Java server.
               </p>
             </div>
             <Input
               value={query}
+              placeholder="Search modpacks..."
+              aria-label="Search modpacks"
               onChange={(e) => {
                 setQuery(e.target.value);
               }}
             />
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-          <SoftwareCard
-            title="Vanilla Java"
-            description="Der Standard Minecraft Java Edition Server."
-            icon={IconCube}
-            href="/deploy/vanilla"
-          />
-          <SoftwareCard
-            title="Bedrock Edition"
-            description="Offizieller Server für Minecraft Bedrock Edition."
-            icon={IconDeviceGamepad}
-            href="/deploy/bedrock"
-          />
-        </div>
+          {error && <CurseforgeNotice message={error} />}
 
-        {error && <CurseforgeNotice message={error} />}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-          {modpacks &&
-            modpacks.map((modpack) => <ModpackCard key={modpack.name} modpack={modpack} />)}
-          {modpacks && modpacks.length === 0 && (
-            <div className="col-span-full text-center py-12 text-muted-foreground">
-              Keine Modpacks gefunden.
-            </div>
-          )}
-        </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+            {modpacks &&
+              modpacks.map((modpack) => <ModpackCard key={modpack.name} modpack={modpack} />)}
+            {modpacks && modpacks.length === 0 && (
+              <div className="col-span-full text-center py-12 text-muted-foreground">
+                No modpacks found.
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </main>
   );

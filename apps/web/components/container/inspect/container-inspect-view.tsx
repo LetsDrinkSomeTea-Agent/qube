@@ -3,19 +3,20 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   deleteContainer,
-  executeServerCommand,
   getContainerLogs,
   restartContainer,
   startContainer,
   stopContainer,
 } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { ConnectionAddress } from '@/components/container/connection-address';
+import type { ContainerInfo } from '@/types/container';
 import { DeleteContainerDialog } from './delete-container-dialog';
+import { ServerConsole } from './server-console';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   IconBox,
@@ -23,7 +24,6 @@ import {
   IconNetwork,
   IconServer,
   IconActivity,
-  IconTerminal,
   IconPlayerStopFilled,
   IconReload,
   IconPlayerPlayFilled,
@@ -34,20 +34,8 @@ import { useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
 import { toast } from 'sonner';
 
-export interface ContainerInfo {
-  name: string;
-  containerName: string;
-  id: string;
-  image: string;
-  ports: string[];
-  domain: string | null;
-  attachedNetworks: string[];
-  labels: Record<string, string | undefined>;
-  environment: Record<string, string>;
-  createdAt: string;
-  startedAt: string;
-  status: string;
-}
+/** Beispielbefehl nur für Minecraft Java; andere Spiele bekommen den neutralen Platzhalter. */
+const COMMAND_EXAMPLES: Record<string, string> = { 'minecraft-java': 'e.g. list' };
 
 interface ContainerInspectViewProps {
   container: ContainerInfo;
@@ -60,7 +48,6 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
   const [loading, setLoading] = React.useState(false);
   const router = useRouter();
   const [logs, setLogs] = React.useState<string[]>([]);
-  const [command, setCommand] = React.useState('');
   const hasBackup = Boolean(container.labels['qube.server.datapath']);
   const invokeCommand = async (func: (id: string) => Promise<unknown>) => {
     setLoading(true);
@@ -69,23 +56,6 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
     } finally {
       setLoading(false);
       router.refresh();
-    }
-  };
-
-  const executeMinecraftCommand = async () => {
-    if (command.trim().length === 0) {
-      toast.error('No Command Specified');
-      return;
-    }
-
-    const { data, error } = await executeServerCommand(container.id, command.trim());
-
-    if (!data) {
-      toast.error(error ?? 'Error executing command');
-    } else if (data.exitCode) {
-      toast.error(data.result || `Command failed (exit code ${data.exitCode})`);
-    } else {
-      toast.success(data.result || 'Command executed');
     }
   };
 
@@ -126,6 +96,9 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">{container.name}</h2>
+          <div className="mt-1 text-lg">
+            <ConnectionAddress address={container.address} />
+          </div>
           <p className="text-muted-foreground flex items-center gap-2 mt-1">
             <IconBox className="w-4 h-4" />
             {container.containerName}
@@ -182,7 +155,7 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
               {hasBackup && (
                 <Button variant="outline" size="sm" asChild>
                   <a href={`${basePath}/container/${container.id}/backup`} download>
-                    <IconDownload className="w-4 h-4" /> Backup herunterladen
+                    <IconDownload className="w-4 h-4" /> Download backup
                   </a>
                 </Button>
               )}
@@ -252,28 +225,11 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
               </CardContent>
             </Card>
           </div>
-          {container.labels['qube.server.game'] === 'minecraft' && (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="text-sm font-medium ">Run</CardTitle>
-                <IconTerminal className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2">
-                Run minecraft server command
-                <div className="flex gap-2">
-                  <Input placeholder="op zaroc" onChange={(e) => setCommand(e.target.value)} />
-
-                  <Button
-                    type="submit"
-                    onClick={async () => {
-                      invokeCommand(executeMinecraftCommand);
-                    }}
-                  >
-                    Execute
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+          {container.hasConsole && (
+            <ServerConsole
+              containerId={container.id}
+              placeholder={COMMAND_EXAMPLES[container.game]}
+            />
           )}
           <Card>
             <CardHeader>

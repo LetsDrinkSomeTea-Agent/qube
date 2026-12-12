@@ -12,16 +12,15 @@ export default function Landing() {
             <div className="flex flex-col items-center space-y-4 text-center">
               <div className="space-y-2">
                 <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl lg:text-6xl/none">
-                  Qube Server Management
+                  Qube Game Server Management
                 </h1>
                 <p className="mx-auto max-w-[700px] text-muted-foreground md:text-xl">
-                  Die modernste Plattform für das automatische Management und Deployment von
-                  Minecraft Server Containern.
+                  Deploy and manage game servers as Docker containers from one web interface.
                 </p>
               </div>
               <div className="space-x-4">
                 <Button asChild size="lg">
-                  <Link href="/container">Jetzt Starten</Link>
+                  <Link href="/container">Get started</Link>
                 </Button>
                 <Button variant="outline" size="lg" asChild>
                   <Link href="https://github.com/zaroc-dev/qube" target="_blank">
@@ -43,32 +42,32 @@ export default function Landing() {
                 </CardHeader>
                 <CardContent>
                   <CardDescription>
-                    Jeder Server läuft isoliert in seinem eigenen Container. Maximale Sicherheit und
-                    Ressourcenkontrolle für deine Minecraft Welten.
+                    Every server runs isolated in its own Docker container, with its own data volume
+                    and memory limit where the game defines one.
                   </CardDescription>
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader>
                   <IconCpu className="h-10 w-10 mb-2 text-primary" />
-                  <CardTitle>Automatisches Management</CardTitle>
+                  <CardTitle>Simple management</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <CardDescription>
-                    Erstelle, starte und stoppe Server mit einem Klick. Automatische Backups und
-                    Updates sorgen für einen reibungslosen Betrieb.
+                    Create, start, stop and delete servers, read their logs and download a backup of
+                    the server data.
                   </CardDescription>
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader>
                   <IconServer className="h-10 w-10 mb-2 text-primary" />
-                  <CardTitle>Skalierbare Infrastruktur</CardTitle>
+                  <CardTitle>Many games, one form</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <CardDescription>
-                    Egal ob ein kleiner Survival-Server oder ein großes Netzwerk. Qube wächst mit
-                    deinen Anforderungen.
+                    Games are defined in the API. Each one appears here with its own deploy form and
+                    shows the address your players connect to.
                   </CardDescription>
                 </CardContent>
               </Card>
@@ -81,28 +80,28 @@ export default function Landing() {
             <div className="grid gap-10 sm:px-10 md:gap-16 md:grid-cols-2">
               <div className="space-y-4">
                 <div className="inline-block rounded-lg bg-foreground text-background px-3 py-1 text-sm">
-                  Performance
+                  Games
                 </div>
                 <h2 className="lg:leading-tighter text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl xl:text-[3.4rem] 2xl:text-[3.75rem]">
-                  Gebaut für Geschwindigkeit
+                  Pick a game, deploy it
                 </h2>
                 <Button className="w-full sm:w-auto" asChild>
-                  <Link href="/container">Dashboard öffnen</Link>
+                  <Link href="/container">Open dashboard</Link>
                 </Button>
               </div>
               <div className="flex flex-col items-start space-y-4">
                 <p className="mx-auto max-w-[700px] text-muted-foreground md:text-xl">
-                  Unsere optimierte Architektur sorgt für minimale Latenz und maximale TPS. Verwalte
-                  deine Plugins, Mods und Konfigurationen direkt über das Webinterface.
+                  Choose a game, adjust its options and deploy. Minecraft modpacks from CurseForge
+                  can be installed with a few clicks.
                 </p>
                 <div className="grid gap-4 min-[400px]:grid-cols-2">
                   <div className="flex items-center gap-2">
                     <IconDeviceGamepad className="h-5 w-5" />
-                    <span>Bedrock & Java Support</span>
+                    <span>Minecraft Java & Bedrock</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <IconServer className="h-5 w-5" />
-                    <span>Modpack Installer</span>
+                    <span>CurseForge modpack installer</span>
                   </div>
                 </div>
               </div>
@@ -113,7 +112,7 @@ export default function Landing() {
       <footer className="w-full border-t py-6">
         <div className="container mx-auto flex flex-col items-center gap-2 px-4 md:px-6 sm:flex-row">
           <p className="text-xs text-muted-foreground">
-            &copy; 2026 Qube Platform. Alle Rechte vorbehalten.
+            &copy; 2026 Qube Platform. All rights reserved.
           </p>
         </div>
       </footer>

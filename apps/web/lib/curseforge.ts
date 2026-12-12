@@ -30,7 +30,7 @@ export type CurseforgeResult<T> = { data: T; error: null } | { data: null; error
 const requireApiKey = () => {
   const apiKey = process.env.CF_API_KEY;
   if (!apiKey) {
-    throw new CurseforgeError('CurseForge-Suche nicht verfügbar: CF_API_KEY fehlt auf dem Server');
+    throw new CurseforgeError('CurseForge search unavailable: CF_API_KEY is not set on the server');
   }
   return apiKey;
 };
@@ -45,7 +45,7 @@ async function request<T>(path: string, init: { method?: string; body?: unknown 
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  if (!res.ok) throw new CurseforgeError(`CurseForge antwortet mit HTTP ${res.status}`);
+  if (!res.ok) throw new CurseforgeError(`CurseForge responded with HTTP ${res.status}`);
   return (await res.json()).data as T;
 }
 
@@ -60,7 +60,7 @@ async function guarded<T>(task: () => Promise<T>): Promise<CurseforgeResult<T>> 
   } catch (cause) {
     if (cause instanceof CurseforgeError) return { data: null, error: cause.message };
     console.error('CurseForge request failed:', cause);
-    return { data: null, error: 'CurseForge-Anfrage fehlgeschlagen' };
+    return { data: null, error: 'CurseForge request failed' };
   }
 }
 
@@ -93,7 +93,7 @@ export const getModpackBySlug = async (slug: string, game: string = 'minecraft')
       slug,
     });
     const [modpack] = await request<Modpack[]>(`/v1/mods/search?${params}`);
-    if (!modpack) throw new CurseforgeError(`Modpack "${slug}" nicht gefunden`);
+    if (!modpack) throw new CurseforgeError(`Modpack "${slug}" not found`);
     return modpack;
   });
 

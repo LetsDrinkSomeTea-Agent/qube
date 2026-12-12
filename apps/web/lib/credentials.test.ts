@@ -16,21 +16,24 @@ describe('readAuthConfig', () => {
     const result = readAuthConfig({});
     expect(result).toEqual({
       ok: false,
-      problems: ['QUBE_ADMIN_PASSWORD fehlt', 'QUBE_SESSION_SECRET fehlt'],
+      problems: ['QUBE_ADMIN_PASSWORD is missing', 'QUBE_SESSION_SECRET is missing'],
     });
   });
 
   test('zu kurzes Passwort ist ein Fehler', () => {
-    const result = readAuthConfig({ QUBE_ADMIN_PASSWORD: 'kurz', QUBE_SESSION_SECRET: SECRET });
+    const result = readAuthConfig({ QUBE_ADMIN_PASSWORD: 'short-pw', QUBE_SESSION_SECRET: SECRET });
     expect(result.ok).toBe(false);
-    expect(JSON.stringify(result)).toContain('zu kurz');
-    expect(JSON.stringify(result)).not.toContain('kurz"');
+    expect(JSON.stringify(result)).toContain('too short');
+    expect(JSON.stringify(result)).not.toContain('short-pw');
   });
 
   test('zu kurzes Secret ist ein Fehler und wird nicht ausgegeben', () => {
-    const result = readAuthConfig({ QUBE_ADMIN_PASSWORD: PASSWORD, QUBE_SESSION_SECRET: 'kurz' });
+    const result = readAuthConfig({
+      QUBE_ADMIN_PASSWORD: PASSWORD,
+      QUBE_SESSION_SECRET: 'short-pw',
+    });
     expect(result.ok).toBe(false);
-    expect(JSON.stringify(result)).not.toContain('kurz"');
+    expect(JSON.stringify(result)).not.toContain('short-pw');
   });
 });
 

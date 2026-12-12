@@ -9,7 +9,7 @@ import { getApiHeaders, getApiUrl } from '@/lib/config';
 // call() auf und prüft damit die Session, bevor die API angesprochen wird.
 const api = treaty<typeof app>(getApiUrl(), { headers: getApiHeaders() });
 
-export type MinecraftServerRequest = Parameters<typeof api.minecraft.new.post>[0];
+export type CreateServerRequest = Parameters<typeof api.servers.post>[0];
 
 interface ApiFailure {
   status: unknown;
@@ -26,7 +26,7 @@ function describeFailure({ status, value }: ApiFailure): string {
   ) {
     return value.message;
   }
-  return `API-Fehler (HTTP ${status})`;
+  return `API error (HTTP ${status})`;
 }
 
 // Fehler als String zurückgeben: Eden-Fehlerobjekte lassen sich nicht an den Client serialisieren.
@@ -37,7 +37,7 @@ async function call<D>(request: () => Promise<{ data: D; error: ApiFailure | nul
     return { data, error: error ? describeFailure(error) : null };
   } catch (cause) {
     console.error('API request failed:', cause);
-    return { data: null, error: 'API nicht erreichbar' };
+    return { data: null, error: 'API not reachable' };
   }
 }
 
@@ -45,11 +45,13 @@ export const listContainers = async () => call(() => api.container.list.get());
 
 export const getContainer = async (id: string) => call(() => api.container({ id }).get());
 
-export const createMinecraftServer = async (requestBody: MinecraftServerRequest) =>
-  call(() => api.minecraft.new.post(requestBody));
+export const listGames = async () => call(() => api.games.get());
 
-export const executeServerCommand = async (id: string, command: string) =>
-  call(() => api.minecraft({ id }).command.post({ cmd: command }));
+export const createServer = async (requestBody: CreateServerRequest) =>
+  call(() => api.servers.post(requestBody));
+
+export const runServerCommand = async (id: string, cmd: string) =>
+  call(() => api.container({ id }).command.post({ cmd }));
 
 export const getContainerLogs = async (id: string) =>
   call(() => api.container({ id }).logs.get({ query: { type: 'stdout', tail: 100 } }));

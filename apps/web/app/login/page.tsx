@@ -24,8 +24,8 @@ export default async function Page({ searchParams }: PageProps) {
       <main className="container mx-auto flex flex-1 items-center justify-center px-4 py-8">
         <Card className="w-full max-w-sm">
           <CardHeader>
-            <CardTitle>Anmelden</CardTitle>
-            <CardDescription>Melde dich an, um Server zu verwalten.</CardDescription>
+            <CardTitle>Sign in</CardTitle>
+            <CardDescription>Sign in to manage your servers.</CardDescription>
           </CardHeader>
           <CardContent>
             {auth.ok ? (
@@ -35,7 +35,7 @@ export default async function Page({ searchParams }: PageProps) {
                 role="alert"
                 className="rounded-md bg-destructive/15 p-4 text-sm text-destructive"
               >
-                <p className="font-medium">Login nicht konfiguriert. Auf dem Server fehlt:</p>
+                <p className="font-medium">Login is not configured. Missing on the server:</p>
                 <ul className="mt-2 list-inside list-disc font-mono text-xs">
                   {auth.problems.map((problem) => (
                     <li key={problem}>{problem}</li>

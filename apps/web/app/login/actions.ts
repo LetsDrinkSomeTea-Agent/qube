@@ -33,7 +33,7 @@ const queue = createLoginQueue({
 
 export async function login(_previous: LoginState, formData: FormData): Promise<LoginState> {
   const auth = readAuthConfig();
-  if (!auth.ok) return { error: 'Der Login ist auf dem Server nicht konfiguriert.' };
+  if (!auth.ok) return { error: 'Login is not configured on the server.' };
 
   const user = String(formData.get('username') ?? '');
   const password = String(formData.get('password') ?? '');
@@ -42,7 +42,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   if (retryAfterS > 0) {
     return {
       username: user,
-      error: `Zu viele Fehlversuche. Bitte in ${Math.ceil(retryAfterS / 60)} Min. erneut versuchen.`,
+      error: `Too many failed attempts. Please try again in ${Math.ceil(retryAfterS / 60)} min.`,
     };
   }
 
@@ -60,9 +60,9 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     });
   } catch (err) {
     if (!(err instanceof LoginQueueFullError)) throw err;
-    return { username: user, error: 'Gerade zu viele Anmeldeversuche. Bitte kurz warten.' };
+    return { username: user, error: 'Too many sign-in attempts right now. Please wait a moment.' };
   }
-  if (!ok) return { username: user, error: 'Benutzername oder Passwort falsch' };
+  if (!ok) return { username: user, error: 'Wrong username or password' };
 
   await startSession(auth.config);
   redirect(sanitizeNextPath(formData.get('next')));

@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: 'Qube',
-  description: 'Quick Unified Block Engnine, game servers made easy',
+  description: 'Quick Unified Block Engine, game servers made easy',
 };
 
 export default function RootLayout({
