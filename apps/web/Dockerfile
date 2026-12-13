@@ -23,6 +23,8 @@ WORKDIR /usr/src/app
 ARG NEXT_BASE_PATH=
 ENV NEXT_BASE_PATH=$NEXT_BASE_PATH
 ENV NODE_ENV=production
+# server.js bindet an $HOSTNAME (sonst die Container-ID → nur eine Netzwerkadresse); alle Netze annehmen
+ENV HOSTNAME=0.0.0.0
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY --from=builder /usr/src/app/apps/web/public ./apps/web/public
