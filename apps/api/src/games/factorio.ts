@@ -1,5 +1,16 @@
 import { Type as t } from '@sinclair/typebox';
 import { defineGame } from './types';
+import type { PlayerList } from './types';
+
+/** 'Online players (2):' followed by one '  name (online)' line per player. */
+export function parseFactorioPlayers(output: string): PlayerList {
+  const online = output
+    .split('\n')
+    .slice(1)
+    .map((line) => line.replace(/\s*\(online\)\s*$/, '').trim())
+    .filter(Boolean);
+  return { online };
+}
 
 export const factorio = defineGame({
   id: 'factorio',
@@ -44,4 +55,5 @@ export const factorio = defineGame({
   }),
   // The image ships an `rcon` client that reads the generated password file.
   console: { command: (input) => ['rcon', input] },
+  players: { command: ['rcon', '/players online'], parse: parseFactorioPlayers },
 });

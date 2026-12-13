@@ -20,6 +20,7 @@ export namespace GamesModel {
     ports: t.Array(portSpec),
     http: t.Boolean(),
     hasConsole: t.Boolean(),
+    hasPlayers: t.Boolean(),
     defaultMemoryMb: t.Optional(t.Number()),
   });
   export type gameInfo = typeof gameInfo.static;

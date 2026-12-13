@@ -4,6 +4,7 @@ import { openapi } from '@elysiajs/openapi';
 import { container } from './modules/container';
 import { games } from './modules/games';
 import { servers } from './modules/servers';
+import { system } from './modules/system';
 import { health } from './modules/health';
 import { auth, getAuthStartupState } from './utils/auth';
 
@@ -34,7 +35,11 @@ export const app = new Elysia()
           },
           {
             name: 'Servers',
-            description: 'Create game servers from a game definition',
+            description: 'Create game servers from a game definition and follow the deployment',
+          },
+          {
+            name: 'System',
+            description: 'Capacity of the host and how much the servers reserve',
           },
         ],
       },
@@ -43,6 +48,7 @@ export const app = new Elysia()
   .use(health)
   .use(games)
   .use(servers)
+  .use(system)
   .use(container);
 
 export const GET = app.fetch;

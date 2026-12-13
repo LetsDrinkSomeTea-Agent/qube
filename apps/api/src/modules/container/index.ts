@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import { sseResponse } from '../../utils/sse';
 
 import { ContainerModel } from './model';
 import { ContainerService } from './service';
@@ -229,6 +230,67 @@ export const container = new Elysia({ prefix: '/container' })
       }),
       response: {
         200: t.Array(ContainerModel.containerInfo),
+        500: ContainerModel.response,
+      },
+      tags: ['Container'],
+    }
+  )
+  .get('/stats', () => ContainerService.getAllStats(), {
+    response: {
+      200: t.Record(t.String(), ContainerModel.stats),
+      500: ContainerModel.response,
+    },
+    tags: ['Container'],
+  })
+  .get('/:id/stats', ({ params }) => ContainerService.getStats(params.id), {
+    params: t.Object({
+      id: t.String(),
+    }),
+    response: {
+      200: ContainerModel.stats,
+      403: ContainerModel.response,
+      404: ContainerModel.response,
+      409: ContainerModel.response,
+      500: ContainerModel.response,
+    },
+    tags: ['Container'],
+  })
+  .get('/:id/players', ({ params }) => ContainerService.getPlayers(params.id), {
+    params: t.Object({
+      id: t.String(),
+    }),
+    response: {
+      200: ContainerModel.playerList,
+      400: ContainerModel.response,
+      403: ContainerModel.response,
+      404: ContainerModel.response,
+      409: ContainerModel.response,
+      500: ContainerModel.response,
+    },
+    tags: ['Container'],
+  })
+  .get(
+    '/:id/logs/stream',
+    async ({ params, query, request, server }) => {
+      const feed = await ContainerService.openLogFeed(params.id, query.tail);
+      // Server-Sent Events: `data: {"stream":"stdout"|"stderr","line":"..."}` per log line.
+      return sseResponse(request, server, ({ send, end }) =>
+        feed.subscribe({
+          onLine: (line) => send(line satisfies ContainerModel.logEvent),
+          onEnd: end,
+        })
+      );
+    },
+    {
+      params: t.Object({
+        id: t.String(),
+      }),
+      query: t.Object({
+        tail: t.Number({ default: 200, minimum: 0 }),
+      }),
+      response: {
+        403: ContainerModel.response,
+        404: ContainerModel.response,
         500: ContainerModel.response,
       },
       tags: ['Container'],

@@ -43,6 +43,7 @@ export namespace ContainerModel {
     address: t.Nullable(t.String()),
     memoryLimitMb: t.Nullable(t.Number()),
     hasConsole: t.Boolean(),
+    hasPlayers: t.Boolean(),
     attachedNetworks: t.Array(t.String()),
     labels: qubeLabels,
     environment: t.Record(t.String(), t.String()),
@@ -66,7 +67,6 @@ export namespace ContainerModel {
     dataPath?: string;
     memoryLimitMb?: number;
     stopTimeoutS?: number;
-    startOnDeploy: boolean;
   }
 
   export const response = t.String();
@@ -87,6 +87,25 @@ export namespace ContainerModel {
     logs: t.String(),
   });
   export type responseLogs = typeof responseLogs.static;
+
+  export const stats = t.Object({
+    cpuPercent: t.Number({ description: '100 = one fully used CPU core, like docker stats' }),
+    memoryUsedMb: t.Number({ description: 'Without reclaimable page cache, like docker stats' }),
+    memoryLimitMb: t.Nullable(t.Number({ description: 'null: no memory limit' })),
+  });
+  export type stats = typeof stats.static;
+
+  export const playerList = t.Object({
+    online: t.Array(t.String()),
+    max: t.Optional(t.Number()),
+  });
+  export type playerList = typeof playerList.static;
+
+  export const logEvent = t.Object({
+    stream: t.Union([t.Literal('stdout'), t.Literal('stderr')]),
+    line: t.String(),
+  });
+  export type logEvent = typeof logEvent.static;
 
   export const responseId = t.Object({
     id: t.String(),

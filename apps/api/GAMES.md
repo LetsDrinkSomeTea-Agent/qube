@@ -1,7 +1,7 @@
 # Adding a game
 
 A game is **one file** in `src/games/` plus **one entry** in `src/games/index.ts`. The generic
-endpoints (`GET /games`, `POST /servers`, `POST /container/:id/command`), port allocation, the
+endpoints (`GET /games`, `POST /servers`, `POST /container/:id/command`, `GET /container/:id/players`), port allocation, the
 subdomain, the connection address, Traefik labels and the memory limit are all derived from that
 definition. Do not touch `ContainerService`, `PortUtils` or the Traefik helpers for a new game.
 
@@ -65,11 +65,15 @@ export const example = defineGame({
 - `ports`: one entry per port or consecutive range (`count`, e.g. Valheim 2456-2457). Host ports are
   chosen automatically; the container port is the preferred host port, otherwise the next free
   contiguous range. `env()` can read the chosen host port via `ctx.hostPorts[name]`.
-- Exactly one port should be `primary: true`; it is shown in `address` as `<domain>:<port>`.
+- Exactly one port should be `primary: true`; it is shown in `address` as `<DOMAIN>:<port>`
+  (`<QUBE_PUBLIC_HOST>:<port>` without `DOMAIN`). **Games with ports get no subdomain**: they have no
+  `slug`/`domain` label, `domain` is `null`, and `subdomain` in `POST /servers` is rejected with `400`.
 - `internal: true` (e.g. RCON) is not published on the host.
-- Web games set `http: { port }` instead of a primary port. With `TRAEFIK_ENABLED=true` and `DOMAIN`
-  they are routed at `https://<slug>.<DOMAIN>` (wildcard certificate with `TRAEFIK_CERTRESOLVER`);
-  without Traefik they automatically get a host port and the address `http://<host>:<port>`.
+- Web games set `http: { port }` instead of a primary port. Only they get a subdomain (`slug`,
+  unique among web games; `subdomain` in `POST /servers` is optional for them). With
+  `TRAEFIK_ENABLED=true` and `DOMAIN` they are routed at `https://<slug>.<DOMAIN>` (wildcard
+  certificate with `TRAEFIK_CERTRESOLVER`); without Traefik they automatically get a host port and
+  the address `http://<host>:<port>`.
 - `dataPath` mounts a volume (`qube-data-<id>`, or a folder below `QUBE_DATA_DIR`) at that path.
   Put everything that must survive restarts there (worlds, saves, configs).
 - `memory(options)` sets the hard container limit (`limitMb`). For Java include the overhead on top
@@ -81,6 +85,15 @@ export const example = defineGame({
 with `docker exec`. Only declare it if the image ships a client that works without extra setup
 (RCON client, `send-command`, ...). Without it `hasConsole` is false and
 `POST /container/:id/command` answers `400`.
+
+## Player list
+
+`players: { command: ['rcon-cli', 'list'], parse }` makes `GET /container/:id/players` work
+(`hasPlayers: true` in `GET /games` and the container info). `command` is exec'd like the console;
+`parse(output)` returns `{ online: string[], max?: number }` (`max` only if the output has it).
+Check the output format against a real server and test `parse` with samples (see `games.test.ts`).
+A non-zero exit code of the command (server still starting) becomes `409`. Without `players` the
+endpoint answers `400`.
 
 ## Secrets
 

@@ -15,6 +15,7 @@ function toGameInfo(game: AnyGame): GamesModel.gameInfo {
     ports: game.ports,
     http: Boolean(game.http),
     hasConsole: Boolean(game.console),
+    hasPlayers: Boolean(game.players),
     defaultMemoryMb: game.memory?.(getDefaultOptions(game.options)).limitMb,
   };
 }

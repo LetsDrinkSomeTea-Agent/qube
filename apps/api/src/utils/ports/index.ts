@@ -99,7 +99,8 @@ export class PortUtils {
   /**
    * Picks a host port (range) per spec: the container port if free, otherwise the next free range.
    * Returns the first host port of each spec by name. Internal specs are skipped.
-   * shortcut: concurrent deployments can pick the same port (no reservation), add a lock if that matters.
+   * Not safe on its own against concurrent calls: callers serialize allocation + container creation
+   * (see modules/servers/service.ts).
    */
   static async allocate(specs: PortSpec[]): Promise<Record<string, number>> {
     const published = specs.filter((spec) => !spec.internal);

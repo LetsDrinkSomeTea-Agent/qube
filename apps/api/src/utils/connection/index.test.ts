@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { getGame } from '../../games';
-import { buildAddress, buildDomain, getPublicHost } from '.';
+import { buildAddress, buildDomain, getConnectionHost, getPublicHost } from '.';
 import type { PortMapping } from '.';
 
 const mapping = (name: string, host: number, container = host): PortMapping => ({
@@ -9,7 +9,7 @@ const mapping = (name: string, host: number, container = host): PortMapping => (
   container,
   protocol: 'tcp',
 });
-const base = { domain: 'x.example.com', publicHost: 'host.lan' };
+const base = { domain: null, host: 'qube.example.com' };
 
 describe('buildDomain', () => {
   test('joins slug and base domain', () => {
@@ -25,24 +25,34 @@ describe('getPublicHost', () => {
   });
 });
 
+describe('getConnectionHost', () => {
+  test('prefers the base domain over the public host', () => {
+    expect(getConnectionHost({ DOMAIN: 'qube.example.com', QUBE_PUBLIC_HOST: 'host.lan' })).toBe(
+      'qube.example.com'
+    );
+    expect(getConnectionHost({ QUBE_PUBLIC_HOST: 'host.lan' })).toBe('host.lan');
+    expect(getConnectionHost({})).toBe('localhost');
+  });
+});
+
 describe('buildAddress', () => {
   const terraria = getGame('terraria')!;
   const scribblers = getGame('scribblers')!;
 
-  test('uses domain and primary host port', () => {
+  test('port game: base domain and primary host port, no subdomain', () => {
     const address = buildAddress({
       ...base,
       game: terraria,
       traefik: false,
       portMappings: [mapping('game', 7778, 7777)],
     });
-    expect(address).toBe('x.example.com:7778');
+    expect(address).toBe('qube.example.com:7778');
   });
 
-  test('falls back to the public host without a domain', () => {
+  test('port game without DOMAIN: public host and port', () => {
     const address = buildAddress({
       ...base,
-      domain: null,
+      host: 'host.lan',
       game: terraria,
       traefik: false,
       portMappings: [mapping('game', 7777)],
@@ -58,19 +68,24 @@ describe('buildAddress', () => {
       traefik: false,
       portMappings: [mapping('game', 2456), mapping('game', 2457)],
     });
-    expect(address).toBe('x.example.com:2456');
+    expect(address).toBe('qube.example.com:2456');
   });
 
-  test('web game behind Traefik is an https URL', () => {
-    expect(buildAddress({ ...base, game: scribblers, traefik: true, portMappings: [] })).toBe(
-      'https://x.example.com'
-    );
+  test('web game behind Traefik is an https URL with its subdomain', () => {
+    const address = buildAddress({
+      ...base,
+      domain: 'x.qube.example.com',
+      game: scribblers,
+      traefik: true,
+      portMappings: [],
+    });
+    expect(address).toBe('https://x.qube.example.com');
   });
 
   test('web game without Traefik is an http URL with its host port', () => {
     const address = buildAddress({
       ...base,
-      domain: null,
+      host: 'host.lan',
       game: scribblers,
       traefik: false,
       portMappings: [mapping('web', 49153, 8080)],

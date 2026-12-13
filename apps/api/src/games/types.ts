@@ -14,10 +14,17 @@ export interface PortSpec {
   internal?: boolean;
 }
 
+/** Players currently online; `max` only when the game reports it. */
+export interface PlayerList {
+  online: string[];
+  max?: number;
+}
+
 export interface GameContext {
   name: string;
-  slug: string;
-  /** `<slug>.<DOMAIN>`, null when DOMAIN is not configured. */
+  /** Subdomain label of a web game; null for all other games (they have no subdomain). */
+  slug: string | null;
+  /** `<slug>.<DOMAIN>` of a web game, null for other games or when DOMAIN is not configured. */
   domain: string | null;
   /** Chosen host port per PortSpec name (first port of a range). */
   hostPorts: Record<string, number>;
@@ -38,7 +45,10 @@ export interface GameDefinition<S extends TObject = TObject> {
    */
   options: S;
   ports: PortSpec[];
-  /** Web game: reachable via Traefik at https://<slug>.<DOMAIN>, otherwise via a host port. */
+  /**
+   * Web game: reachable via Traefik at https://<slug>.<DOMAIN>, otherwise via a host port. Only web
+   * games get a subdomain; all others are reached at `<DOMAIN>:<port>`.
+   */
   http?: { port: number };
   /** Volume mount for persistent data. */
   dataPath?: string;
@@ -50,6 +60,8 @@ export interface GameDefinition<S extends TObject = TObject> {
   cmd?(options: Static<S>): string[];
   /** Maps user input to the argv that is exec'd in the container. */
   console?: { command(input: string): string[] };
+  /** Lists the online players: the argv that is exec'd (like `console`) and a parser for its output. */
+  players?: { command: string[]; parse(output: string): PlayerList };
   /** Names of API-process env vars that are copied into the container (e.g. API keys). */
   requiresSecrets?(options: Static<S>): string[];
   /** Cross-field rules the schema cannot express; returns an error message or null. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { demuxDockerStream } from '.';
+import { createLogLineDecoder, demuxDockerStream } from '.';
 
 function frame(type: number, text: string): Buffer {
   const payload = Buffer.from(text);
@@ -55,5 +55,50 @@ describe('demuxDockerStream', () => {
     const result = demuxDockerStream(Buffer.from('plain tty output\r\n'));
     expect(result.stdout).toBe('plain tty output\r\n');
     expect(result.stderr).toBe('');
+  });
+});
+
+describe('createLogLineDecoder', () => {
+  test('splits frames into lines per stream', () => {
+    const decoder = createLogLineDecoder(false);
+    const lines = decoder.push(Buffer.concat([frame(1, 'a\nb\n'), frame(2, 'err\r\n')]));
+    expect(lines).toEqual([
+      { stream: 'stdout', line: 'a' },
+      { stream: 'stdout', line: 'b' },
+      { stream: 'stderr', line: 'err' },
+    ]);
+  });
+
+  test('joins frames and lines that are split across chunks', () => {
+    const decoder = createLogLineDecoder(false);
+    const bytes = Buffer.concat([frame(1, 'hel'), frame(1, 'lo\nwor'), frame(1, 'ld\n')]);
+    const lines = [...bytes].flatMap((byte) => decoder.push(Buffer.from([byte])));
+    expect(lines.map((l) => l.line)).toEqual(['hello', 'world']);
+  });
+
+  test('keeps a multi-byte character that is cut in the middle', () => {
+    const decoder = createLogLineDecoder(false);
+    const euro = Buffer.from('€\n');
+    const lines = [
+      ...decoder.push(frame(1, '')),
+      ...decoder.push(
+        Buffer.concat([Buffer.from([1, 0, 0, 0, 0, 0, 0, euro.length]), euro.subarray(0, 1)])
+      ),
+      ...decoder.push(euro.subarray(1)),
+    ];
+    expect(lines).toEqual([{ stream: 'stdout', line: '€' }]);
+  });
+
+  test('flush returns the unfinished last line', () => {
+    const decoder = createLogLineDecoder(false);
+    expect(decoder.push(frame(1, 'done\nprompt> '))).toEqual([{ stream: 'stdout', line: 'done' }]);
+    expect(decoder.flush()).toEqual([{ stream: 'stdout', line: 'prompt> ' }]);
+    expect(decoder.flush()).toEqual([]);
+  });
+
+  test('a TTY stream is plain stdout text', () => {
+    const decoder = createLogLineDecoder(true);
+    expect(decoder.push(Buffer.from('one\r\ntw'))).toEqual([{ stream: 'stdout', line: 'one' }]);
+    expect(decoder.push(Buffer.from('o\n'))).toEqual([{ stream: 'stdout', line: 'two' }]);
   });
 });

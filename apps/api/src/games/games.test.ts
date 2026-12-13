@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { GAMES, getGame } from '.';
 import { getDefaultOptions, parseGameOptions } from './options';
+import { parseFactorioPlayers } from './factorio';
+import { parseMinecraftPlayers } from './minecraft-java';
 import { planPortSpecs } from './ports';
 import type { AnyGame, GameContext } from './types';
 
@@ -191,5 +193,44 @@ describe('planPortSpecs', () => {
 
   test('other games keep their ports', () => {
     expect(planPortSpecs(game('terraria'), false)).toEqual(game('terraria').ports);
+  });
+});
+
+describe('player lists', () => {
+  test('only games with a working console client declare one', () => {
+    expect(GAMES.filter((g) => g.players).map((g) => g.id)).toEqual(['minecraft-java', 'factorio']);
+  });
+
+  test('Minecraft: nobody online', () => {
+    expect(parseMinecraftPlayers('There are 0 of a max of 20 players online: \n')).toEqual({
+      online: [],
+      max: 20,
+    });
+  });
+
+  test('Minecraft: two players', () => {
+    expect(
+      parseMinecraftPlayers('There are 2 of a max of 20 players online: Steve, Alex\n')
+    ).toEqual({ online: ['Steve', 'Alex'], max: 20 });
+  });
+
+  test('Minecraft: older wording without the second "of" and unknown output', () => {
+    expect(parseMinecraftPlayers('There are 1 of a max 8 players online: Notch')).toEqual({
+      online: ['Notch'],
+      max: 8,
+    });
+    expect(parseMinecraftPlayers('Unknown command')).toEqual({ online: [] });
+  });
+
+  test('Factorio: nobody online', () => {
+    expect(parseFactorioPlayers('Online players (0):\n\n')).toEqual({ online: [] });
+  });
+
+  test('Factorio: names without the online marker', () => {
+    expect(parseFactorioPlayers('Online players (2):\n  alice (online)\n  bob (online)\n')).toEqual(
+      {
+        online: ['alice', 'bob'],
+      }
+    );
   });
 });

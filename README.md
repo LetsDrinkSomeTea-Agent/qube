@@ -1,8 +1,8 @@
 # QUBE (Quick Unified Block Engine)
 
 Game-Server per Docker mit einem Klick bereitstellen – über eine Weboberfläche oder die REST-API.
-Jeder Server bekommt eine eigene Adresse `<name>.<DOMAIN>` (Port wird automatisch gewählt),
-Web-Spiele laufen über Traefik mit HTTPS unter `https://<name>.<DOMAIN>`.
+Spiele-Server sind unter `<DOMAIN>:<port>` erreichbar (Port wird automatisch gewählt),
+Web-Spiele laufen über Traefik mit HTTPS unter einer eigenen Subdomain `https://<name>.<DOMAIN>`.
 
 Unterstützt: **Minecraft Java** (Vanilla, CurseForge-Modpacks), **Minecraft Bedrock**, **Valheim**, **Terraria**,
 **Factorio**, **Scribble-rs**. Neue Spiele sind eine Datei im Code – siehe [apps/api/GAMES.md](apps/api/GAMES.md).
@@ -19,7 +19,7 @@ Backup herunterladen (tar), Löschen inkl. Daten, Speicherlimit je Server.
 
 Jeder Server ist ein Container mit Labels `qube.server*`; seine Daten liegen in einem Docker-Volume
 `qube-data-<id>` (oder unter `QUBE_DATA_DIR`). Alle Server hängen am Netzwerk `qube-server-network`.
-Spiele, die keine Web-Spiele sind, erreicht man direkt über `<name>.<DOMAIN>:<port>` – die Ports müssen in der
+Spiele, die keine Web-Spiele sind, erreicht man direkt über `<DOMAIN>:<port>` – die Ports müssen in der
 Firewall des Hosts offen sein.
 
 ## Start
@@ -45,7 +45,7 @@ API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
 | `QUBE_API_URL` | Web | Adresse der API (Compose: `http://api:8080`) |
 | `NEXT_BASE_PATH` | Web (Build-Arg) | optional, Betrieb unter Unterpfad, z. B. `/qube` |
 | `CF_API_KEY` | API + Web | CurseForge-Key für die Modpack-Suche; in `.env` in einfache Anführungszeichen (enthält `$`) |
-| `DOMAIN` | alle | Web-UI unter `DOMAIN`, Server unter `<name>.DOMAIN` |
+| `DOMAIN` | alle | Web-UI unter `DOMAIN`, Spiele unter `DOMAIN:<port>`, Web-Spiele unter `<name>.DOMAIN` |
 | `QUBE_PUBLIC_HOST` | API | Host in Adressen, wenn keine `DOMAIN` gesetzt ist (Standard `localhost`) |
 | `ACME_EMAIL`, `ACME_DNS_PROVIDER`, `HETZNER_API_TOKEN` | Traefik | Let's Encrypt per DNS-01 ([Provider](https://doc.traefik.io/traefik/https/acme/#providers); Zugangsvariable je Provider) |
 | `ACME_CA_SERVER` | Traefik | z. B. Staging-CA zum Testen |

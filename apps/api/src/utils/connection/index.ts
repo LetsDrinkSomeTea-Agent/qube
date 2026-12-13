@@ -14,28 +14,38 @@ export function getRootDomain(env: Record<string, string | undefined> = process.
   return env.DOMAIN || null;
 }
 
-/** Host name for addresses of servers that have no domain of their own. */
+/** Host name for addresses when DOMAIN is not configured. */
 export function getPublicHost(env: Record<string, string | undefined> = process.env) {
   return env.QUBE_PUBLIC_HOST || DEFAULT_PUBLIC_HOST;
+}
+
+/** Host part of `<host>:<port>` addresses: the base domain itself, else the public host. */
+export function getConnectionHost(env: Record<string, string | undefined> = process.env) {
+  return getRootDomain(env) ?? getPublicHost(env);
 }
 
 export function buildDomain(slug: string, rootDomain: string | null): string | null {
   return rootDomain ? `${slug}.${rootDomain}` : null;
 }
 
-/** What players type in: https://<domain> for web games behind Traefik, otherwise host:port. */
+/**
+ * What players type in: https://<domain> for web games behind Traefik, otherwise `<host>:<port>`
+ * (`http://` in front for web games). Only web games have a domain of their own.
+ */
 export function buildAddress(params: {
   game: AnyGame;
   traefik: boolean;
+  /** `<slug>.<DOMAIN>` of a web game, null for all other games. */
   domain: string | null;
-  publicHost: string;
+  /** See getConnectionHost. */
+  host: string;
   portMappings: PortMapping[];
 }): string | null {
-  const { game, traefik, domain, publicHost, portMappings } = params;
+  const { game, traefik, domain, host, portMappings } = params;
   if (game.http && traefik && domain) return `https://${domain}`;
 
   const primary = planPortSpecs(game, traefik).find((spec) => spec.primary && !spec.internal);
   const mapping = primary && portMappings.find((m) => m.name === primary.name);
   if (!mapping) return null;
-  return `${game.http ? 'http://' : ''}${domain ?? publicHost}:${mapping.host}`;
+  return `${game.http ? 'http://' : ''}${host}:${mapping.host}`;
 }

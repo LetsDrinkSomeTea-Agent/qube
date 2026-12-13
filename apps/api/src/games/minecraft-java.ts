@@ -1,9 +1,21 @@
 import { Type as t } from '@sinclair/typebox';
 import { defineGame } from './types';
+import type { PlayerList } from './types';
 import { minecraftCommon } from './minecraft-shared';
 
 /** Heap plus metaspace, threads and native memory. */
 const JAVA_OVERHEAD = 1.25;
+
+/** 'There are 2 of a max of 20 players online: Steve, Alex' (the names part is missing when empty). */
+export function parseMinecraftPlayers(output: string): PlayerList {
+  const match = /There are (\d+) of a max(?: of)? (\d+) players online:?(.*)/.exec(output);
+  if (!match) return { online: [] };
+  const online = (match[3] ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return { online, max: Number(match[2]) };
+}
 
 export const minecraftJava = defineGame({
   id: 'minecraft-java',
@@ -63,4 +75,5 @@ export const minecraftJava = defineGame({
     ...(options.type === 'AUTO_CURSEFORGE' && options.cfSlug ? { CF_SLUG: options.cfSlug } : {}),
   }),
   console: { command: (input) => ['rcon-cli', ...input.split(' ')] },
+  players: { command: ['rcon-cli', 'list'], parse: parseMinecraftPlayers },
 });

@@ -8,14 +8,25 @@ import tar from 'tar-stream';
 import { Readable } from 'node:stream';
 import { getGame } from '../../games';
 import { planPortSpecs } from '../../games/ports';
-import { buildAddress, getPublicHost } from '../../utils/connection';
+import { buildAddress, getConnectionHost } from '../../utils/connection';
 import type { PortMapping } from '../../utils/connection';
-import { demuxDockerStream } from '../../utils/docker-stream';
+import { createLogLineDecoder, demuxDockerStream } from '../../utils/docker-stream';
+import type { LogLine } from '../../utils/docker-stream';
+import { applyPullEvent, sumPullProgress } from '../../utils/pull-progress';
+import type { PullEvent, PullLayers, PullProgress } from '../../utils/pull-progress';
+import { computeContainerStats } from '../../utils/stats';
+import type { DockerStatsSample } from '../../utils/stats';
 import { parseEnvironment } from '../../utils/environment';
 import { buildBackupFileName } from '../../utils/backup';
 
 const DATA_VOLUME_PREFIX = 'qube-data-';
 const BYTES_PER_MB = 1024 * 1024;
+
+/** A followed container log, see ContainerService.openLogFeed. */
+export interface LogFeed {
+  /** Starts the delivery; returns the function that stops it and closes the connection to Docker. */
+  subscribe(handlers: { onLine(line: LogLine): void; onEnd(): void }): () => void;
+}
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
 
@@ -75,20 +86,36 @@ export class ContainerService {
     }
   }
 
-  static async pullImage(imageName: string) {
-    console.log(`Try to find image: ${imageName}`);
-    const image = docker.getImage(imageName);
+  static async hasImage(imageName: string): Promise<boolean> {
     try {
-      await image.inspect();
-      return;
+      await docker.getImage(imageName).inspect();
+      return true;
     } catch {
-      console.log(`Image not found locally. Pulling image: ${imageName}`);
+      return false;
     }
+  }
+
+  /** Pulls the image unless it exists locally; `onProgress` gets the download state of all layers. */
+  static async pullImage(imageName: string, onProgress?: (progress: PullProgress) => void) {
+    console.log(`Try to find image: ${imageName}`);
+    if (await this.hasImage(imageName)) return;
+    console.log(`Image not found locally. Pulling image: ${imageName}`);
 
     try {
       const stream = await docker.pull(imageName);
+      let layers: PullLayers = new Map();
       await new Promise<void>((resolve, reject) =>
-        docker.modem.followProgress(stream, (err) => (err ? reject(err) : resolve()))
+        docker.modem.followProgress(
+          stream,
+          (err) => (err ? reject(err) : resolve()),
+          (event: PullEvent) => {
+            const next = applyPullEvent(layers, event);
+            if (next === layers) return;
+            layers = next;
+            const progress = sumPullProgress(layers);
+            if (progress) onProgress?.(progress);
+          }
+        )
       );
     } catch (err) {
       console.error(`Failed to pull image: ${imageName}; ${err}`);
@@ -168,7 +195,8 @@ export class ContainerService {
     const labels = cInfo.Config.Labels ?? {};
     const game = getGame(labels['qube.server.game'] ?? '');
     const traefik = labels['traefik.enable'] === 'true';
-    const domain = labels['qube.server.domain'] || null;
+    // Only web games have a domain of their own; older port servers may still carry the label.
+    const domain = game?.http ? labels['qube.server.domain'] || null : null;
     const portMappings = this.readPortMappings(cInfo.HostConfig.PortBindings, game, traefik);
     const memoryLimit = cInfo.HostConfig.Memory;
 
@@ -200,10 +228,11 @@ export class ContainerService {
       portMappings,
       domain,
       address: game
-        ? buildAddress({ game, traefik, domain, publicHost: getPublicHost(), portMappings })
+        ? buildAddress({ game, traefik, domain, host: getConnectionHost(), portMappings })
         : null,
       memoryLimitMb: memoryLimit ? Math.round(memoryLimit / BYTES_PER_MB) : null,
       hasConsole: Boolean(game?.console),
+      hasPlayers: Boolean(game?.players),
       attachedNetworks,
       labels: filteredLabels,
       environment: parseEnvironment(cInfo.Config.Env ?? []),
@@ -253,10 +282,11 @@ export class ContainerService {
     };
   }
 
-  /** Creates the container for a resolved spec (see ServerService.deploy for how it is built). */
-  static async createContainer(
-    spec: ContainerModel.containerSpec
-  ): Promise<ContainerModel.containerInfo> {
+  /**
+   * Creates (does not start) the container for a resolved spec and returns its id. The image must
+   * be present, see pullImage; ServerService.deploy builds the spec.
+   */
+  static async createContainer(spec: ContainerModel.containerSpec): Promise<string> {
     await this.verifyDockerConnection();
     const serverId = randomId();
     let labels: Record<string, string> = { ...spec.labels };
@@ -301,13 +331,8 @@ export class ContainerService {
     };
 
     console.info(`Creating container ${containerConfig.name} for image ${spec.image}`);
-    await this.pullImage(spec.image);
-
     const container = await docker.createContainer(containerConfig);
-
-    if (spec.startOnDeploy) return await this.startContainer(container.id);
-
-    return this.getContainerInfo(container.id);
+    return container.id;
   }
 
   static async getContainer(containerId: string) {
@@ -460,6 +485,115 @@ export class ContainerService {
     }
   }
 
+  /** Follows the log of a container (also a stopped one: its last lines, then the end). */
+  static async openLogFeed(containerId: string, tail: number): Promise<LogFeed> {
+    await this.verifyDockerConnection();
+    await this.ensureContainerIsManaged(containerId);
+    const container = docker.getContainer(containerId);
+    try {
+      const { Config } = await container.inspect();
+      const stream = await container.logs({
+        follow: true,
+        stdout: true,
+        stderr: true,
+        tail,
+      });
+      return {
+        subscribe({ onLine, onEnd }) {
+          const decoder = createLogLineDecoder(Boolean(Config.Tty));
+          let ended = false;
+          const end = () => {
+            if (ended) return;
+            ended = true;
+            decoder.flush().forEach(onLine);
+            onEnd();
+          };
+          stream.on('data', (chunk: Buffer) => decoder.push(chunk).forEach(onLine));
+          stream.on('end', end);
+          stream.on('close', end);
+          stream.on('error', end);
+          // Closes the connection to Docker; a plain unsubscribe would leave the follow request open.
+          return () => (stream as Readable).destroy();
+        },
+      };
+    } catch (err) {
+      console.error(`Failed to follow logs of container with ID: ${containerId}; ${err}`);
+      throw status(
+        404,
+        `Failed to follow logs of container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
+      );
+    }
+  }
+
+  private static async assertRunning(containerId: string) {
+    const { State } = await docker.getContainer(containerId).inspect();
+    if (!State.Running) {
+      throw status(
+        409,
+        `Container with ID ${containerId} is not running.` satisfies ContainerModel.response
+      );
+    }
+  }
+
+  /** Players online, read through the game's own command (see GameDefinition.players). */
+  static async getPlayers(containerId: string): Promise<ContainerModel.playerList> {
+    await this.verifyDockerConnection();
+    const labels = await this.ensureContainerIsManaged(containerId);
+    const game = getGame(labels['qube.server.game'] ?? '');
+    if (!game?.players) {
+      throw status(
+        400,
+        `This server (${game?.name ?? 'unknown game'}) has no player list.` satisfies ContainerModel.response
+      );
+    }
+    await this.assertRunning(containerId);
+
+    const { result, exitCode } = await this.execInContainer(containerId, game.players.command);
+    if (exitCode !== 0) {
+      // Typically the game server is still starting and does not accept the console connection yet.
+      throw status(
+        409,
+        `The player list is not available (yet): ${result.trim()}` satisfies ContainerModel.response
+      );
+    }
+    return game.players.parse(result);
+  }
+
+  /** CPU and memory of a running container; 409 when it is not running. */
+  static async getStats(containerId: string): Promise<ContainerModel.stats> {
+    await this.verifyDockerConnection();
+    await this.ensureContainerIsManaged(containerId);
+    return this.readStats(containerId);
+  }
+
+  private static async readStats(containerId: string): Promise<ContainerModel.stats> {
+    const container = docker.getContainer(containerId);
+    // stream: false makes Docker wait ~1 s for a second sample, the CPU percentage needs the delta.
+    const [info, sample] = await Promise.all([
+      container.inspect(),
+      container.stats({ stream: false }) as Promise<unknown> as Promise<DockerStatsSample>,
+    ]);
+    if (!info.State.Running) {
+      throw status(
+        409,
+        `Container with ID ${containerId} is not running.` satisfies ContainerModel.response
+      );
+    }
+    return computeContainerStats(sample, info.HostConfig.Memory ?? 0);
+  }
+
+  /** Stats of all running servers by container id; a server whose stats fail is left out. */
+  static async getAllStats(): Promise<Record<string, ContainerModel.stats>> {
+    await this.verifyDockerConnection();
+    const running = await docker.listContainers({
+      filters: { label: ['qube.server'], status: ['running'] },
+    });
+    const results = await Promise.allSettled(
+      running.map(async (c) => [c.Id, await this.readStats(c.Id)] as const)
+    );
+    return Object.fromEntries(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])));
+  }
+
   static async execInContainer(containerId: string, dockerCmd: string | string[]) {
     await this.verifyDockerConnection();
     await this.ensureContainerIsManaged(containerId);
@@ -510,7 +644,7 @@ export class ContainerService {
     return this.execInContainer(containerId, game.console.command(input));
   }
 
-  /** Slugs of all qube servers, running or stopped. */
+  /** Slugs of all web game servers, running or stopped (other games have no subdomain). */
   static async listSlugs(): Promise<Set<string>> {
     await this.verifyDockerConnection();
     const containers = await docker.listContainers({
@@ -518,9 +652,10 @@ export class ContainerService {
       filters: { label: ['qube.server'] },
     });
     return new Set(
-      containers.flatMap((c) =>
-        c.Labels['qube.server.slug'] ? [c.Labels['qube.server.slug']] : []
-      )
+      containers.flatMap((c) => {
+        const slug = c.Labels['qube.server.slug'];
+        return slug && getGame(c.Labels['qube.server.game'] ?? '')?.http ? [slug] : [];
+      })
     );
   }
 

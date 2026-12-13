@@ -20,11 +20,39 @@ Siehe Tabelle in der [README im Wurzelverzeichnis](../../README.md#konfiguration
 
 ## Endpoints
 
-| Endpoint        | Purpose                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /games`    | Supported games with their option schema, ports and capabilities                                       |
-| `POST /servers` | Create a server: `{ game, name, subdomain?, options?, startOnDeploy? }`                                |
-| `/container/*`  | List, get, start, stop, restart, delete, logs, exec, files, backup, `POST /:id/command` (game console) |
-| `GET /health`   | Liveness                                                                                               |
+All routes except `GET /health` and `/openapi` need `Authorization: Bearer <QUBE_API_TOKEN>`
+(also the event streams, so browsers use `fetch`, not `EventSource`).
+
+| Endpoint                                                                                                         | Purpose                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /games`                                                                                                     | Supported games with their option schema, ports and capabilities (`hasConsole`, `hasPlayers`)                     |
+| `POST /servers`                                                                                                  | Deploy: `{ game, name, subdomain?, options?, startOnDeploy? }` -> `202 { jobId }`; `subdomain` only for web games |
+| `GET /servers/jobs`                                                                                              | Running and recent deployments (kept 10 min after they finish), newest first                                      |
+| `GET /servers/jobs/:id`                                                                                          | State of one deployment (`404` if unknown or expired)                                                             |
+| `GET /servers/jobs/:id/events`                                                                                   | SSE: `data: <job JSON>` per change (max. 4/s), ends after `done`/`error`                                          |
+| `GET /container/list`, `GET /container/:id`, `PUT .../start`, `.../stop`, `.../restart`, `DELETE /container/:id` | Manage servers                                                                                                    |
+| `GET /container/:id/stats`                                                                                       | `{ cpuPercent, memoryUsedMb, memoryLimitMb }` of a running server (`409` if stopped)                              |
+| `GET /container/stats`                                                                                           | The same for all running servers: `{ [containerId]: stats }`                                                      |
+| `GET /container/:id/players`                                                                                     | `{ online: string[], max? }`; `400` without player list, `409` if stopped or not ready yet                        |
+| `GET /container/:id/logs`                                                                                        | Last lines as one text; `GET .../logs/stream?tail=200` is SSE: `data: {"stream":"stdout"\|"stderr","line":"..."}` |
+| `POST /container/:id/exec`, `.../command`, `.../files`, `GET .../backup`                                         | Exec, game console, upload files, data backup                                                                     |
+| `GET /system`                                                                                                    | `{ memoryTotalMb, memoryAvailableMb, cpus, servers: { total, running }, reservedMemoryMb }`                       |
+| `GET /health`                                                                                                    | Liveness                                                                                                          |
+
+### Addresses
+
+Web games (`http`) get a subdomain: `https://<slug>.<DOMAIN>` behind Traefik, otherwise
+`http://<host>:<port>`. All other games have no subdomain: `<DOMAIN>:<port>` (without `DOMAIN`:
+`<QUBE_PUBLIC_HOST>:<port>`), `domain` is `null`.
+
+### Deployment jobs
+
+`POST /servers` checks the request (`400` bad options or subdomain, `404` unknown game, `409` subdomain
+taken, `500` missing secret) and answers `202 { jobId }`; the server is then created in the
+background. Job state: `{ id, game, name, stage, progress?, message?, containerId?, error?, startedAt,
+updatedAt }` with `stage` = `queued` -> `pulling` (only if the image is not local; `progress` =
+`{ current, total }` bytes over all layers, `total` grows while layers are discovered) -> `creating`
+(port search, container) -> `starting` (only with `startOnDeploy`) -> `done`, or `error` (with
+`error`; `containerId` is set once the container exists). Jobs live in memory only.
 
 Games are declared in code, see [GAMES.md](./GAMES.md) to add one.
