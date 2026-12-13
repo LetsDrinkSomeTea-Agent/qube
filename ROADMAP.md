@@ -4,8 +4,6 @@ desc: Game-Server per Docker verwalten (Minecraft Java/Bedrock, Scribble-rs) –
 links:
   Fork: https://github.com/LetsDrinkSomeTea-Agent/qube
   Original: https://github.com/zaroc-dev/qube
-  Bestandsaufnahme: C24
-  Test-UI: https://qube-test.letsdrinksometea.de
 ---
 
 ## Phase 1 — Lauffähig und sicher
@@ -18,7 +16,7 @@ links:
 - [x] README, .env.example, CI, Tests
 - [~] CurseForge-API-Key: temporärer Key vom User aktiv (lokal), eigener Key über das Formular (README)
 
-- [~] PR an zaroc-dev/qube (Review durch User)
+- [x] PR an zaroc-dev/qube gemergt (#5)
 
 ## Phase 2 — One-Click-Deployment (Vision)
 - [x] Spiele als deklarative Definition im Code (ein Ort pro Spiel), generische API + Formular aus der Definition
@@ -31,7 +29,7 @@ links:
 - [x] Eigene Domain je Server `<server>.qube.<domain>` (Wildcard-DNS) + Port, Web-Spiele per Traefik mit HTTPS
 - [x] Traefik im Compose mit Let's Encrypt (DNS-01, Wildcard-Zertifikat), Web-UI unter `qube.<domain>`
 - [x] Test lokal im LXC unter `*.qube-test.letsdrinksometea.de` (LAN)
-- [ ] Aufräumen am Ende: DNS `qube-test`/`*.qube-test`, Werkbank-Durchleitung `traefik/dynamic/qube-test.yml` (siehe ~/SETUP.md)
+- [x] Aufräumen am Ende: DNS `qube-test`/`*.qube-test`, Werkbank-Durchleitung `traefik/dynamic/qube-test.yml` (siehe ~/SETUP.md)
 - [x] Valheim/Factorio: Host-Port = Container-Port, sonst falscher Port im Serverbrowser
 
 ## Phase 3 — UI/UX (Englisch)
