@@ -18,7 +18,7 @@ links:
 - [x] README, .env.example, CI, Tests
 - [~] CurseForge-API-Key: temporärer Key vom User aktiv (lokal), eigener Key über das Formular (README)
 
-- [ ] PR an zaroc-dev/qube (Review durch User)
+- [~] PR an zaroc-dev/qube (Review durch User)
 
 ## Phase 2 — One-Click-Deployment (Vision)
 - [x] Spiele als deklarative Definition im Code (ein Ort pro Spiel), generische API + Formular aus der Definition
