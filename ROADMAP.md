@@ -38,6 +38,15 @@ links:
 - [x] Live-Konsole (Logs + Befehle zusammen), Spielerliste, CPU/RAM je Server (Speicherlimit gibt es schon)
 - [x] Einstellungen nachträglich ändern (Container neu, Volume bleibt), geplante Backups + Wiederherstellen (inkl. Upload, Sicherheits-Backup)
 
+## Phase 4 — Mobil + Automatik pro Server
+- [~] Pro Server: Backup-Zeitplan + Anzahl (Standard aus QUBE_BACKUP_*), Auto-Stop nach X Minuten ohne Spieler (Spiele mit Spielerliste: Minecraft Java, Factorio)
+- [ ] Mobil: Navigation unten, Serverliste als Karten, Detailseite kompakt (Hauptaktion + Menü, Details einklappbar), Spieleauswahl als Raster
+- [ ] Automatik-Einstellungen in der UI (ohne Neuerstellen des Containers)
+
+## Phase 5 — Ohne Portfreigabe (Companion auf VPS)
+- [ ] Idee: WireGuard-Tunnel qube → VPS, Agent auf dem VPS setzt nftables-Weiterleitungen (TCP+UDP) nach Portliste von qube
+- [ ] Offen: Portspanne an der Provider-Firewall, echte Spieler-IP (Policy-Routing) oder VPS-IP
+
 ## Später
 - [ ] DNS-Automatik: qube legt SRV-Records an (Minecraft ohne Port), Provider-Schnittstelle, Hetzner zuerst
 - [ ] Modrinth als Modpack-Quelle (kein API-Key nötig)
