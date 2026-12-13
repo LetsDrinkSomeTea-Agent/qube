@@ -75,5 +75,7 @@ export const minecraftJava = defineGame({
     ...(options.type === 'AUTO_CURSEFORGE' && options.cfSlug ? { CF_SLUG: options.cfSlug } : {}),
   }),
   console: { command: (input) => ['rcon-cli', ...input.split(' ')] },
+  // Pause world saving while the files are copied, so the backup is not a half-written world.
+  backup: { before: ['save-off', 'save-all flush'], after: ['save-on'] },
   players: { command: ['rcon-cli', 'list'], parse: parseMinecraftPlayers },
 });

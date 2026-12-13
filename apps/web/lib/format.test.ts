@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { formatByteProgress, formatMb, formatMbUsage, formatPercent } from './format';
+import { formatByteProgress, formatBytes, formatMb, formatMbUsage, formatPercent } from './format';
 
 const MB = 1024 * 1024;
 
@@ -29,5 +29,15 @@ describe('formatPercent', () => {
     expect(formatPercent(12.345)).toBe('12.3 %');
     expect(formatPercent(0)).toBe('0 %');
     expect(formatPercent(150)).toBe('150 %');
+  });
+});
+
+describe('formatBytes', () => {
+  test('wählt die Einheit', () => {
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(91)).toBe('91 B');
+    expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(1127882)).toBe('1.1 MB');
+    expect(formatBytes(5 * 1024 * MB)).toBe('5 GB');
   });
 });

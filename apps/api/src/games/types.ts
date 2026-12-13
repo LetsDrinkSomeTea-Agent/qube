@@ -42,6 +42,8 @@ export interface GameDefinition<S extends TObject = TObject> {
    * TypeBox object; the web builds the deploy form from its JSON schema. Give every field
    * `title`, `description` and (unless it is required) a `default`. Build it with TypeBox's
    * `Type`, not Elysia's `t`: `t.Integer`/`t.Boolean` accept strings and blur the JSON schema.
+   * Mark passwords with `secret: true`: they are not stored in the container's option label and
+   * stay empty in the settings form (an empty value keeps the current one).
    */
   options: S;
   ports: PortSpec[];
@@ -60,6 +62,11 @@ export interface GameDefinition<S extends TObject = TObject> {
   cmd?(options: Static<S>): string[];
   /** Maps user input to the argv that is exec'd in the container. */
   console?: { command(input: string): string[] };
+  /**
+   * Console inputs (see `console`) that make a running server's files consistent for a backup:
+   * `before` runs ahead of the copy, `after` runs once it is done. Needs `console`.
+   */
+  backup?: { before?: string[]; after?: string[] };
   /** Lists the online players: the argv that is exec'd (like `console`) and a parser for its output. */
   players?: { command: string[]; parse(output: string): PlayerList };
   /** Names of API-process env vars that are copied into the container (e.g. API keys). */

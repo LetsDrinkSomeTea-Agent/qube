@@ -55,3 +55,16 @@ export function parseGameOptions(
   if (rule) throw status(400, rule);
   return options as Options;
 }
+
+/** Names of the options that carry a secret (`secret: true` in the schema, e.g. passwords). */
+export function getSecretOptionNames(schema: TObject): string[] {
+  return Object.entries(schema.properties)
+    .filter(([, property]) => (property as TSchema & { secret?: boolean }).secret === true)
+    .map(([name]) => name);
+}
+
+/** The options without their secret values: what may be stored in a container label. */
+export function omitSecretOptions(schema: TObject, options: Options): Options {
+  const secrets = new Set(getSecretOptionNames(schema));
+  return Object.fromEntries(Object.entries(options).filter(([name]) => !secrets.has(name)));
+}

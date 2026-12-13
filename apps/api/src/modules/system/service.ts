@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { parseMemAvailableMb } from '../../utils/meminfo';
+import { readBackupConfig } from '../backups/config';
 import { docker } from '../container/service';
 import type { SystemModel } from './model';
 
@@ -14,6 +15,7 @@ export class SystemService {
       readFile('/proc/meminfo', 'utf8'),
     ]);
 
+    const backups = readBackupConfig();
     const running = servers.filter((server) => server.State === 'running');
     const inspections = await Promise.allSettled(
       running.map((server) => docker.getContainer(server.Id).inspect())
@@ -30,6 +32,7 @@ export class SystemService {
       cpus: info.NCPU,
       servers: { total: servers.length, running: running.length },
       reservedMemoryMb: Math.round(reservedBytes / BYTES_PER_MB),
+      backups: { schedule: backups.schedule, keep: backups.keep },
     };
   }
 }

@@ -20,13 +20,14 @@ export namespace ServerModel {
   export const jobStage = t.Union([
     t.Literal('queued'),
     t.Literal('pulling'),
+    t.Literal('stopping'),
     t.Literal('creating'),
     t.Literal('starting'),
     t.Literal('done'),
     t.Literal('error'),
   ]);
 
-  /** State of one deployment, see ServerService.deploy. */
+  /** State of one deployment (ServerService.deploy) or settings change (SettingsService.update). */
   export const job = t.Object({
     id: t.String(),
     game: t.String({ description: 'Game id' }),

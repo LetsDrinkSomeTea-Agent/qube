@@ -12,12 +12,17 @@ export namespace ContainerModel {
         t.Literal('qube.server.volume'),
         t.Literal('qube.server.datapath'),
         t.Literal('qube.server.datadir'),
+        t.Literal('qube.server.options'),
+        t.Literal('qube.server.secrets'),
         t.Literal('qube.port.test'),
       ]),
       t.String()
     )
   );
   export type qubeLabels = typeof qubeLabels.static;
+
+  /** Labels that are internal bookkeeping and not shown in the container info. */
+  export const hiddenLabels = ['qube.server.options', 'qube.server.secrets'];
 
   export const secretEnvVars = ['CF_API_KEY', 'UID', 'GID', 'EULA'];
   export const secretEnvSuffixes = ['_KEY', '_TOKEN', '_SECRET', '_PASSWORD', '_PASS'];
@@ -44,6 +49,10 @@ export namespace ContainerModel {
     memoryLimitMb: t.Nullable(t.Number()),
     hasConsole: t.Boolean(),
     hasPlayers: t.Boolean(),
+    editable: t.Boolean({
+      description:
+        'The options can be changed (GET/PUT /container/:id/options); false for old servers',
+    }),
     attachedNetworks: t.Array(t.String()),
     labels: qubeLabels,
     environment: t.Record(t.String(), t.String()),
@@ -56,6 +65,8 @@ export namespace ContainerModel {
   /** Everything needed to create a server container; built from a game definition. */
   export interface containerSpec {
     name: string;
+    /** Identity of a server (container name and data volume); generated when omitted. */
+    serverId?: string;
     image: string;
     labels: Record<string, string>;
     env: Record<string, string>;

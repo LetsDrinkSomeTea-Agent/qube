@@ -55,7 +55,7 @@ export function DeleteContainerDialog({
               checked={removeData}
               onCheckedChange={(checked) => setRemoveData(checked === true)}
             />
-            <Label htmlFor="remove-data">Also delete server data</Label>
+            <Label htmlFor="remove-data">Also delete server data and all backups</Label>
           </div>
         )}
         <AlertDialogFooter>

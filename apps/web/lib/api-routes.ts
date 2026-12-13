@@ -9,3 +9,10 @@ export const logStreamPath = (basePath: string, containerId: string, tail: numbe
 
 export const backupPath = (basePath: string, containerId: string) =>
   `${basePath}/container/${encodeURIComponent(containerId)}/backup`;
+
+export const backupDownloadPath = (basePath: string, containerId: string, backupId: string) =>
+  `${basePath}/container/${encodeURIComponent(containerId)}/backups/${encodeURIComponent(backupId)}`;
+
+/** Ziel des Datei-Uploads zum Wiederherstellen (POST, multipart mit dem Feld `file`). */
+export const restoreUploadPath = (basePath: string, containerId: string) =>
+  `${basePath}/container/${encodeURIComponent(containerId)}/restore`;

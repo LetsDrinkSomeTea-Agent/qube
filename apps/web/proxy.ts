@@ -34,6 +34,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // alles außer Next-Interna, favicon und Bilder aus public
-  matcher: ['/((?!_next/|favicon\\.ico$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  // Alles außer Next-Interna, favicon und Bilder aus public. Der Upload zum Wiederherstellen ist
+  // ausgenommen: der Proxy würde den Body nach 10 MB abschneiden. Der Route Handler prüft die
+  // Session selbst (proxyUpload).
+  matcher: [
+    '/((?!_next/|favicon\\.ico$|container/[^/]+/restore$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+  ],
 };

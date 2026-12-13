@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { GAMES, getGame } from '.';
-import { getDefaultOptions, parseGameOptions } from './options';
+import {
+  getDefaultOptions,
+  getSecretOptionNames,
+  omitSecretOptions,
+  parseGameOptions,
+} from './options';
 import { parseFactorioPlayers } from './factorio';
 import { parseMinecraftPlayers } from './minecraft-java';
 import { planPortSpecs } from './ports';
@@ -66,6 +71,21 @@ describe('registry', () => {
     for (const value of Object.values(g.env(options, ctx))) expect(typeof value).toBe('string');
   });
 
+  test.each(GAMES.map((g) => [g.id, g] as const))(
+    '%s: every password option is marked secret',
+    (_, g) => {
+      const passwordFields = Object.keys(g.options.properties).filter((name) => /pass/i.test(name));
+      expect(getSecretOptionNames(g.options).sort()).toEqual(passwordFields.sort());
+    }
+  );
+
+  test.each(GAMES.filter((g) => g.backup).map((g) => [g.id, g] as const))(
+    '%s: backup commands need a console',
+    (_, g) => {
+      expect(g.console).toBeDefined();
+    }
+  );
+
   test('ports do not overlap within a game', () => {
     for (const g of GAMES) {
       const keys = g.ports.flatMap((p) =>
@@ -73,6 +93,20 @@ describe('registry', () => {
       );
       expect(new Set(keys).size).toBe(keys.length);
     }
+  });
+});
+
+describe('secret options', () => {
+  test('are named by the schema and left out of the stored options', () => {
+    const options = parse('terraria', { password: 'hunter2', maxPlayers: 4 });
+    expect(getSecretOptionNames(game('terraria').options)).toEqual(['password']);
+    const stored = omitSecretOptions(game('terraria').options, options);
+    expect(stored).toMatchObject({ maxPlayers: 4 });
+    expect(stored).not.toHaveProperty('password');
+  });
+
+  test('a game without passwords has none', () => {
+    expect(getSecretOptionNames(game('scribblers').options)).toEqual([]);
   });
 });
 

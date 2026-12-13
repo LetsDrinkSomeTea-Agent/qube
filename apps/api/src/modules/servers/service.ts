@@ -2,14 +2,15 @@ import { status } from 'elysia';
 import { getGame } from '../../games';
 import { parseGameOptions } from '../../games/options';
 import { planPortSpecs } from '../../games/ports';
-import type { AnyGame, GameContext, PortSpec } from '../../games/types';
+import type { AnyGame } from '../../games/types';
 import { buildDomain, getRootDomain } from '../../utils/connection';
 import { PortUtils } from '../../utils/ports';
 import { isValidSubdomain, makeUniqueSlug, slugify, isSlugTaken } from '../../utils/slug';
-import { buildTraefikLabels, isTraefikActive } from '../../utils/traefik';
+import { isTraefikActive } from '../../utils/traefik';
 import { ContainerModel } from '../container/model';
 import { ContainerService, NetworkService } from '../container/service';
 import { deployJobs } from './jobs';
+import { buildContainerSpec } from './spec';
 import type { ServerModel } from './model';
 
 /**
@@ -24,7 +25,10 @@ function serialized<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /** Copies the env vars a game needs from the API process (e.g. CF_API_KEY); fails if one is missing. */
-function readSecrets(game: AnyGame, options: Record<string, unknown>): Record<string, string> {
+export function readSecrets(
+  game: AnyGame,
+  options: Record<string, unknown>
+): Record<string, string> {
   const secrets: Record<string, string> = {};
   for (const name of game.requiresSecrets?.(options) ?? []) {
     const value = process.env[name];
@@ -32,11 +36,6 @@ function readSecrets(game: AnyGame, options: Record<string, unknown>): Record<st
     secrets[name] = value;
   }
   return secrets;
-}
-
-/** Offsets of the ports a spec covers: [0] for a single port, [0, 1] for a range of two. */
-function expandRange(spec: PortSpec): number[] {
-  return Array.from({ length: spec.count ?? 1 }, (_, i) => i);
 }
 
 /** Slugs of deployments that are still running; their containers do not exist yet. */
@@ -58,7 +57,7 @@ async function resolveSlug(name: string, subdomain: string | undefined): Promise
 }
 
 /** Message of whatever a deployment step threw (HTTP-style `status()` errors or plain errors). */
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
   const response = (error as { response?: unknown } | null)?.response;
   return typeof response === 'string' ? response : String(error);
@@ -141,55 +140,19 @@ export class ServerService {
     { game, options, secrets, slug, body }: DeployPlan,
     image: string
   ): Promise<ContainerModel.containerSpec> {
-    const domain = slug ? buildDomain(slug, getRootDomain()) : null;
     const traefik = Boolean(game.http) && isTraefikActive();
-
-    const portSpecs = planPortSpecs(game, traefik);
-    const hostPorts = await PortUtils.allocate(portSpecs);
-    const ctx: GameContext = { name: body.name, slug, domain, hostPorts };
-
-    const labels: ContainerModel.qubeLabels = {
-      'qube.server': 'true',
-      'qube.server.game': game.id,
-      'qube.server.name': body.name,
-      ...(slug ? { 'qube.server.slug': slug } : {}),
-      ...(domain ? { 'qube.server.domain': domain } : {}),
-      ...(traefik && game.http && slug && domain
-        ? buildTraefikLabels({
-            slug,
-            domain,
-            port: game.http.port,
-            network: NetworkService.getNetworkName(),
-          })
-        : {}),
-    };
-
-    return {
+    const hostPorts = await PortUtils.allocate(planPortSpecs(game, traefik));
+    return buildContainerSpec({
+      game,
+      options,
+      secrets,
       name: body.name,
       image,
-      labels,
-      env: { ...game.env(options, ctx), ...secrets },
-      cmd: game.cmd?.(options),
-      portBindings: portSpecs.flatMap((spec) =>
-        spec.internal
-          ? []
-          : expandRange(spec).map((offset) => ({
-              host: hostPorts[spec.name]! + offset,
-              container: spec.container + offset,
-              protocol: spec.protocol,
-            }))
-      ),
-      internalPorts: portSpecs.flatMap((spec) =>
-        spec.internal
-          ? expandRange(spec).map((offset) => ({
-              container: spec.container + offset,
-              protocol: spec.protocol,
-            }))
-          : []
-      ),
-      dataPath: game.dataPath,
-      memoryLimitMb: game.memory?.(options).limitMb,
-      stopTimeoutS: game.stopTimeoutS,
-    };
+      slug,
+      domain: slug ? buildDomain(slug, getRootDomain()) : null,
+      traefik,
+      network: NetworkService.getNetworkName(),
+      hostPorts,
+    });
   }
 }

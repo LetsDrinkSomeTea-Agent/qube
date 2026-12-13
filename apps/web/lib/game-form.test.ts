@@ -2,8 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { GAMES } from 'api/src/games';
 import {
   buildFields,
+  forEditing,
   initialValues,
   isVisible,
+  optionsToValues,
   parseServerError,
   requiredMemoryMb,
   requiresEula,
@@ -255,6 +257,7 @@ describe('requiredMemoryMb', () => {
     name: 'memoryMb',
     kind: 'slider',
     label: 'Memory',
+    secret: false,
     required: false,
     defaultValue,
   });
@@ -277,5 +280,69 @@ describe('requiredMemoryMb', () => {
 
   test('nichts bekannt: undefined', () => {
     expect(requiredMemoryMb({}, [], {})).toBeUndefined();
+  });
+});
+
+describe('Server ändern', () => {
+  const terraria = GAMES.find((candidate) => candidate.id === 'terraria')!;
+  const valheim = GAMES.find((candidate) => candidate.id === 'valheim')!;
+  const gameInfo = (definition: (typeof GAMES)[number]) =>
+    ({ id: definition.id, options: JSON.parse(JSON.stringify(definition.options)) }) as GameInfo;
+
+  test('erkennt Geheimnisse am Schema', () => {
+    const fields = buildFields(gameInfo(terraria));
+    expect(fieldOf(fields, 'password')).toMatchObject({ secret: true, kind: 'password' });
+    expect(fieldOf(fields, 'maxPlayers').secret).toBe(false);
+  });
+
+  test('forEditing: ein Geheimnis ist nie Pflicht und nennt „behalten“ in der Beschreibung', () => {
+    const fields = buildFields(gameInfo(valheim));
+    expect(fieldOf(fields, 'serverPassword').required).toBe(true);
+
+    const editable = forEditing(fields);
+    const password = fieldOf(editable, 'serverPassword');
+    expect(password.required).toBe(false);
+    expect(password.description).toContain('Leave empty to keep the current value.');
+    expect(validateFields(editable, initialValues(editable, { worldName: 'Dedicated' }))).toEqual(
+      {}
+    );
+  });
+
+  test('forEditing lässt andere Felder unverändert', () => {
+    const fields = buildFields(gameInfo(terraria));
+    expect(fieldOf(forEditing(fields), 'maxPlayers')).toEqual(fieldOf(fields, 'maxPlayers'));
+  });
+
+  test('optionsToValues: gespeicherte Optionen als Formularwerte, Geheimnisse leer', () => {
+    const fields = forEditing(buildFields(gameInfo(terraria)));
+    const values = optionsToValues(fields, {
+      worldName: 'Itest',
+      worldSize: 'small',
+      difficulty: 'expert',
+      maxPlayers: 4,
+    });
+    expect(values).toMatchObject({
+      worldName: 'Itest',
+      worldSize: 'small',
+      difficulty: 'expert',
+      maxPlayers: '4',
+      password: '',
+    });
+    expect(toOptions(fields, values)).toEqual({
+      worldName: 'Itest',
+      worldSize: 'small',
+      difficulty: 'expert',
+      maxPlayers: 4,
+    });
+  });
+
+  test('optionsToValues: Schalter bleiben boolean, fehlende Optionen bekommen den Standard', () => {
+    const fields = buildFields(
+      game('demo', {
+        public: { type: 'boolean', default: true },
+        players: { type: 'integer', default: 5 },
+      })
+    );
+    expect(optionsToValues(fields, { public: false })).toEqual({ public: false, players: '5' });
   });
 });

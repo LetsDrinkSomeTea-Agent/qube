@@ -5,17 +5,25 @@ import type { DeployJob, JobStage } from '@/types/deploy';
 export const STAGE_LABELS: Record<JobStage, string> = {
   queued: 'Queued',
   pulling: 'Downloading image',
+  stopping: 'Stopping the old server',
   creating: 'Creating',
   starting: 'Starting',
   done: 'Done',
   error: 'Failed',
 };
 
-const PIPELINE: JobStage[] = ['queued', 'pulling', 'creating', 'starting', 'done'];
+/** Neu anlegen (POST /servers) oder die Einstellungen eines Servers ändern (PUT /container/:id/options). */
+export type JobKind = 'deploy' | 'update';
 
-/** Der Schritt „Starting“ gehört nur zum Ablauf, wenn der Server nach dem Anlegen starten soll. */
-export const pipelineStages = (startOnDeploy: boolean): JobStage[] =>
-  startOnDeploy ? PIPELINE : PIPELINE.filter((stage) => stage !== 'starting');
+const PIPELINES: Record<JobKind, JobStage[]> = {
+  deploy: ['queued', 'pulling', 'creating', 'starting', 'done'],
+  // Das alte Image wird vor dem Stoppen geladen, damit der Server kurz ausfällt.
+  update: ['queued', 'pulling', 'stopping', 'creating', 'starting', 'done'],
+};
+
+/** Der Schritt „Starting“ gehört nur zum Ablauf, wenn der Server danach laufen soll. */
+export const pipelineStages = (startServer: boolean, kind: JobKind = 'deploy'): JobStage[] =>
+  startServer ? PIPELINES[kind] : PIPELINES[kind].filter((stage) => stage !== 'starting');
 
 export const isJobFinished = (job: Pick<DeployJob, 'stage'>) =>
   job.stage === 'done' || job.stage === 'error';

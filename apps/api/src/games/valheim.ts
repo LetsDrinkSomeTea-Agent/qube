@@ -22,6 +22,7 @@ export const valheim = defineGame({
       description: `At least ${MIN_PASSWORD_LENGTH} characters; must not be part of the server or world name.`,
       minLength: MIN_PASSWORD_LENGTH,
       maxLength: 64,
+      secret: true,
     }),
     public: t.Boolean({
       title: 'List in server browser',

@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { describeSteps, pipelineStages, type StepState } from '@/lib/deploy-progress';
+import { describeSteps, pipelineStages, type JobKind, type StepState } from '@/lib/deploy-progress';
 import { cn } from '@/lib/utils';
 import { IconCircle, IconCircleCheckFilled, IconCircleXFilled } from '@tabler/icons-react';
 import Link from 'next/link';
@@ -13,10 +13,32 @@ import { toast } from 'sonner';
 import { PullProgress } from './pull-progress';
 import { useDeployJob } from './use-deploy-job';
 
+/** Texte je Art des Jobs: neuen Server anlegen oder Einstellungen ändern. */
+const COPY: Record<
+  JobKind,
+  { title: (name: string) => string; failedTitle: string; failedHint: string; success: string }
+> = {
+  deploy: {
+    title: (name) => `Deploying ${name}`,
+    failedTitle: 'Deployment failed',
+    failedHint: 'The server could not be created.',
+    success: 'Server deployed',
+  },
+  update: {
+    title: (name) => `Applying the settings of ${name}`,
+    failedTitle: 'Saving the settings failed',
+    failedHint: 'The previous settings are still in place.',
+    success: 'Settings saved',
+  },
+};
+
 interface DeployProgressProps {
   jobId: string;
   serverName: string;
+  /** Beim Anlegen: soll der Server starten; beim Ändern: lief er vorher. */
   startOnDeploy: boolean;
+  /** Standard: neuer Server. */
+  mode?: JobKind;
   basePath: string;
   onBack: () => void;
 }
@@ -38,9 +60,11 @@ export function DeployProgress({
   jobId,
   serverName,
   startOnDeploy,
+  mode = 'deploy',
   basePath,
   onBack,
 }: DeployProgressProps) {
+  const copy = COPY[mode];
   const router = useRouter();
   const { job, percent, lastStage, connectionLost } = useDeployJob(jobId, basePath);
 
@@ -48,24 +72,24 @@ export function DeployProgress({
   const containerId = job?.containerId;
   useEffect(() => {
     if (!isDone) return;
-    toast.success('Server deployed');
+    toast.success(copy.success);
     router.push(containerId ? `/container/${containerId}` : '/container');
-  }, [isDone, containerId, router]);
+  }, [isDone, containerId, router, copy.success]);
 
   const stage = job?.stage ?? 'queued';
-  const steps = describeSteps(pipelineStages(startOnDeploy), stage, lastStage);
+  const steps = describeSteps(pipelineStages(startOnDeploy, mode), stage, lastStage);
   const failed = stage === 'error';
-  const error = failed ? (job?.error ?? 'Deployment failed') : null;
+  const error = failed ? (job?.error ?? copy.failedTitle) : null;
   const lostMessage = connectionLost
-    ? 'Lost the connection to the server. The deployment may still be running, check the Servers page.'
+    ? 'Lost the connection to the server. The job may still be running, check the Servers page.'
     : null;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{failed ? 'Deployment failed' : `Deploying ${serverName}`}</CardTitle>
+        <CardTitle>{failed ? copy.failedTitle : copy.title(serverName)}</CardTitle>
         <CardDescription>
-          {failed ? 'The server could not be created.' : (job?.message ?? 'Waiting for the API…')}
+          {failed ? copy.failedHint : (job?.message ?? 'Waiting for the API…')}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">

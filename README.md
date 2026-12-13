@@ -6,8 +6,9 @@ Web-Spiele laufen über Traefik mit HTTPS unter einer eigenen Subdomain `https:/
 
 Unterstützt: **Minecraft Java** (Vanilla, CurseForge-Modpacks), **Minecraft Bedrock**, **Valheim**, **Terraria**,
 **Factorio**, **Scribble-rs**. Neue Spiele sind eine Datei im Code – siehe [apps/api/GAMES.md](apps/api/GAMES.md).
-Funktionen: Server anlegen, starten/stoppen/neu starten, Logs, Konsole (RCON, wo das Spiel es kann), Dateien hochladen,
-Backup herunterladen (tar), Löschen inkl. Daten, Speicherlimit je Server.
+Funktionen: Server anlegen, Einstellungen nachträglich ändern, starten/stoppen/neu starten, Logs, Konsole (RCON, wo das Spiel es kann),
+Dateien hochladen, Backups (zeitgesteuert, aufbewahrt, wiederherstellbar; auch als tar herunterladen), Löschen inkl. Daten,
+Speicherlimit je Server.
 
 ## Aufbau
 
@@ -52,12 +53,49 @@ API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
 | `TRAEFIK_HTTP_PORT` / `TRAEFIK_HTTPS_PORT` | Traefik | abweichende Host-Ports (Standard 80/443) |
 | `TRAEFIK_ENABLED` | API | `false`: Web-Spiele über Host-Port statt Traefik |
 | `QUBE_DATA_DIR` | API | optional: Serverdaten als Host-Ordner statt Volume (wird beim Löschen nicht entfernt) |
+| `QUBE_BACKUP_SCHEDULE` | API | Cron-Ausdruck (5 Felder, Serverzeit) der automatischen Backups, Standard `0 4 * * *`; `off` schaltet sie ab |
+| `QUBE_BACKUP_KEEP` | API | Backups, die je Server aufbewahrt werden (die neuesten, auch manuelle), Standard `7` |
+| `QUBE_BACKUP_DIR` | API | Speicherort der Backups; Compose setzt `/backups` (Volume `qube-backups`), ohne Angabe `./data/backups` |
+| `QUBE_MAX_UPLOAD_MB` | API | größte Datei beim Wiederherstellen per Upload in MB, Standard `512` (wird im Speicher gehalten) |
 | `NETWORK_NAME` | API | Netzwerk der Server (Standard `qube-server-network`) |
 | `PORT` | API | Port der API (Standard 8080) |
 
 **CurseForge-Key:** Für Modpack-*Installationen* bringt das Image `itzg/minecraft-server` einen eigenen Key mit.
 Für die *Suche* in der Oberfläche braucht qube einen eigenen: als Nicht-Spieleentwickler über das Formular auf
 https://docs.curseforge.com/rest-api/ („Not a game developer? … apply for a key“) beantragen.
+
+## Einstellungen ändern
+
+Auf der Detailseite eines Servers öffnet **Settings** das Formular des Spiels, vorbelegt mit den Werten beim Anlegen.
+Qube legt den Container dann neu an (alter Container wird gestoppt, ein neuer mit denselben Host-Ports, demselben
+Datenvolume und derselben Subdomain erstellt, der alte entfernt). Lief der Server, startet er wieder; schlägt etwas
+fehl, kommt der alte Container zurück. Dabei ändert sich die Container-ID, nicht die Daten.
+Die Optionen stehen ohne Passwörter im Label `qube.server.options`; ein leer gelassenes Passwortfeld behält den
+bisherigen Wert (er wird aus Umgebung/Startargumenten des Containers gelesen). Passwörter lassen sich so ändern,
+aber nicht entfernen. Server, die vor dieser Funktion angelegt wurden, haben kein Label und sind nicht änderbar.
+API: `GET /container/:id/options`, `PUT /container/:id/options` (`{ name?, options }`, Antwort `202 { jobId }`).
+
+## Backups
+
+- **Speicherort:** Volume `qube-backups` (Label `qube.volume=backups`), an die API unter `/backups` gemountet
+  (`QUBE_BACKUP_DIR`). Da die API selbst im Container läuft, ist ein gemountetes Volume die einfachste robuste Lösung:
+  die API schreibt normale Dateien, ohne Hilfscontainer. Ablage: `<name>-<server-id>/<YYYYMMDD-HHmm>.tar.gz` (UTC).
+  Der Ordner wird über die Server-ID gefunden, bleibt also beim Umbenennen und bei Änderungen der Einstellungen erhalten.
+  Für Backups auf dem Host: `QUBE_BACKUP_DIR` auf einen gemounteten Host-Ordner legen.
+- **Zeitplan:** `QUBE_BACKUP_SCHEDULE` sichert alle Server mit Daten (laufend oder gestoppt) nacheinander und löscht ältere
+  als `QUBE_BACKUP_KEEP`. Spiele mit Konsole können davor Befehle ausführen (`backup` in der Spiel-Definition; bei Minecraft
+  Java `save-off`/`save-all flush` und danach `save-on`), damit die Welt konsistent kopiert wird.
+- **Weboberfläche:** Reiter *Backups* der Detailseite: Liste, *Create backup now*, Download, Restore, Löschen, *Restore from file*.
+  Wiederherstellen geht nur bei gestopptem Server und ersetzt den Inhalt des Datenordners. Davor legt Qube ein
+  Sicherheits-Backup `pre-restore-<Zeit>.tar.gz` an (Badge „Before restore“, nur das neueste bleibt, von `QUBE_BACKUP_KEEP`
+  unberührt) und spielt es zurück, falls das Einspielen scheitert. Archive werden vorab geprüft: nur Dateien und Ordner im
+  Datenordner; Symlinks nur relativ ohne `..`, Hardlinks nur auf Pfade im Datenordner, nichts unterhalb eines Links, keine Geräte/FIFOs.
+- **Sperre:** Einstellungsänderung, Backup (manuell/geplant) und Restore eines Servers schließen sich aus (409; das geplante
+  Backup überspringt den Server mit Log).
+- **API:** `GET|POST /container/:id/backups`, `GET|DELETE /container/:id/backups/:backupId`,
+  `POST /container/:id/restore` (`{ backupId }` oder multipart `file` mit `.tar`/`.tar.gz`). `GET /system` nennt Zeitplan und Aufbewahrung.
+  Beim Löschen eines Servers mit Daten (`removeData=true`) werden seine Backups mitgelöscht, sonst bleiben sie.
+- Das Volume ist nicht Teil der Server-Datenvolumes: vor dem Löschen/Neuaufsetzen des Hosts bei Bedarf selbst sichern.
 
 ## Entwicklung
 

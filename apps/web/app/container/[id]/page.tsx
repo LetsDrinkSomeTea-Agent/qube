@@ -1,4 +1,4 @@
-import { getContainer } from '@/lib/api';
+import { getContainer, getSystemInfo } from '@/lib/api';
 import { getBasePath } from '@/lib/config';
 import { ContainerInspectView } from '@/components/container/inspect/container-inspect-view';
 import Navbar from '@/components/navigation/navbar';
@@ -10,7 +10,10 @@ interface PageProps {
 export default async function Page({ params }: PageProps) {
   const { id } = await params;
 
-  const { data: container, error } = await getContainer(id);
+  const [{ data: container, error }, { data: system }] = await Promise.all([
+    getContainer(id),
+    getSystemInfo(),
+  ]);
 
   if (error) {
     console.error('Error loading container:', error);
@@ -25,7 +28,13 @@ export default async function Page({ params }: PageProps) {
             Error loading container: <pre>{error}</pre>
           </div>
         )}
-        {container && <ContainerInspectView container={container} basePath={getBasePath()} />}
+        {container && (
+          <ContainerInspectView
+            container={container}
+            basePath={getBasePath()}
+            backupPolicy={system?.backups}
+          />
+        )}
       </div>
     </main>
   );

@@ -17,8 +17,10 @@ import {
   IconPlayerPlayFilled,
   IconPlayerStopFilled,
   IconReload,
+  IconSettings,
   IconTrash,
 } from '@tabler/icons-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useContainerAction } from '../use-container-action';
@@ -91,6 +93,14 @@ export function ContainerActionsBar({ container, isRunning, basePath }: Containe
           onClick={() => run(() => startContainer(container.id))}
         >
           {pending ? <Spinner /> : <IconPlayerPlayFilled />} Start
+        </Button>
+      )}
+
+      {container.editable && (
+        <Button variant="outline" asChild>
+          <Link href={`/container/${container.id}/settings`}>
+            <IconSettings /> Settings
+          </Link>
         </Button>
       )}
 

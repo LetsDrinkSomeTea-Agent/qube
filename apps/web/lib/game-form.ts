@@ -28,6 +28,8 @@ export interface FieldSpec {
   kind: FieldKind;
   label: string;
   description?: string;
+  /** Geheimnis (Passwort): die API gibt den Wert nie zurück; beim Ändern bedeutet leer „behalten“. */
+  secret: boolean;
   /** Pflicht im Formular: laut Schema required und ohne Default (oder abhängig eingeblendet). */
   required: boolean;
   defaultValue: FieldValue;
@@ -58,6 +60,7 @@ interface JsonProperty {
   description?: string;
   default?: unknown;
   format?: string;
+  secret?: boolean;
   pattern?: string;
   minLength?: number;
   maxLength?: number;
@@ -99,7 +102,9 @@ function pickKind(name: string, property: JsonProperty, hasChoices: boolean): Fi
       return property.type === 'integer' && bounded && SLIDER_NAME.test(name) ? 'slider' : 'number';
     }
     case 'string':
-      return property.format === 'password' || PASSWORD_NAME.test(name) ? 'password' : 'text';
+      return property.secret || property.format === 'password' || PASSWORD_NAME.test(name)
+        ? 'password'
+        : 'text';
     default:
       return null; // shortcut: Arrays/Objekte werden nicht gerendert, die API setzt dann den Default
   }
@@ -133,6 +138,7 @@ function toField(
     kind,
     label: property.title ?? name,
     description: property.description,
+    secret: property.secret === true,
     required: requiredBySchema || showWhen !== undefined,
     defaultValue: defaultValueOf(kind, property),
     pattern: property.pattern,
@@ -160,6 +166,34 @@ export function buildFields(game: Pick<GameInfo, 'id' | 'options'>): FieldSpec[]
 export function initialValues(fields: FieldSpec[], overrides: FormValues = {}): FormValues {
   const values = Object.fromEntries(fields.map((field) => [field.name, field.defaultValue]));
   return { ...values, ...overrides };
+}
+
+const KEEP_SECRET_HINT = 'Leave empty to keep the current value.';
+
+/**
+ * Felder für das Ändern eines vorhandenen Servers: Geheimnisse sind nie Pflicht (leer = bisherigen
+ * Wert behalten) und sagen das in der Beschreibung.
+ */
+export const forEditing = (fields: FieldSpec[]): FieldSpec[] =>
+  fields.map((field) =>
+    field.secret
+      ? {
+          ...field,
+          required: false,
+          description: [field.description, KEEP_SECRET_HINT].filter(Boolean).join(' '),
+        }
+      : field
+  );
+
+/** Formularwerte aus den gespeicherten Optionen eines Servers (GET /container/:id/options). */
+export function optionsToValues(fields: FieldSpec[], options: Record<string, unknown>): FormValues {
+  const values: FormValues = {};
+  for (const field of fields) {
+    const stored = options[field.name];
+    if (stored === undefined || stored === null) continue;
+    values[field.name] = typeof stored === 'boolean' ? stored : String(stored);
+  }
+  return initialValues(fields, values);
 }
 
 export const isVisible = (field: FieldSpec, values: FormValues) =>

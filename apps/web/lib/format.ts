@@ -47,3 +47,19 @@ export function formatByteProgress(currentBytes: number, totalBytes: number): st
 /** CPU-Auslastung wie `docker stats`: 100 = ein voller Kern. */
 export const formatPercent = (value: number) =>
   `${numberFormat.format(Math.round(value * 10) / 10)} %`;
+
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+const BYTES_PER_UNIT = 1024;
+
+/** Dateigröße lesbar: "512 B", "1.1 MB"; ab KB mit einer Nachkommastelle. */
+export function formatBytes(bytes: number): string {
+  let value = bytes;
+  let unit = 0;
+  while (value >= BYTES_PER_UNIT && unit < BYTE_UNITS.length - 1) {
+    value /= BYTES_PER_UNIT;
+    unit++;
+  }
+  const text =
+    unit === 0 ? String(Math.round(value)) : numberFormat.format(Math.round(value * 10) / 10);
+  return `${text} ${BYTE_UNITS[unit]}`;
+}

@@ -43,6 +43,7 @@ export const terraria = defineGame({
         title: 'Server password',
         description: 'Players must enter it to join. Empty = open server.',
         maxLength: 64,
+        secret: true,
       })
     ),
   }),

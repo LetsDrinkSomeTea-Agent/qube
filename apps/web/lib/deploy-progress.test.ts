@@ -20,6 +20,23 @@ describe('pipelineStages', () => {
   });
 });
 
+describe('pipelineStages beim Ändern der Einstellungen', () => {
+  test('stoppt den alten Server nach dem Laden des Images', () => {
+    expect(pipelineStages(true, 'update')).toEqual([
+      'queued',
+      'pulling',
+      'stopping',
+      'creating',
+      'starting',
+      'done',
+    ]);
+  });
+
+  test('startet nur, wenn der Server vorher lief', () => {
+    expect(pipelineStages(false, 'update')).not.toContain('starting');
+  });
+});
+
 describe('describeSteps', () => {
   const stages = pipelineStages(true);
   const states = (steps: ReturnType<typeof describeSteps>) => steps.map((step) => step.state);

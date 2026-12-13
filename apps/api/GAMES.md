@@ -95,6 +95,22 @@ Check the output format against a real server and test `parse` with samples (see
 A non-zero exit code of the command (server still starting) becomes `409`. Without `players` the
 endpoint answers `400`.
 
+## Backups
+
+Qube copies the data folder (`dataPath`) of every server, see the README. A game with a console can
+make a running server write its world consistently first:
+`backup: { before: ['save-off', 'save-all flush'], after: ['save-on'] }` (console inputs, run like
+`POST /container/:id/command`, only while the server runs; needs `console`). Without `backup` the
+folder is copied as it is.
+
+## Changing settings
+
+The effective options are stored in the label `qube.server.options` and the form to change them is
+built from the same schema. Mark every password option with `secret: true` (`t.String({ ..., secret: true })`):
+it is left out of the label, shown empty in the form, and an empty value keeps the current one. For that
+`env()` / `cmd()` must put the password into a value as a whole or inside a longer string, so it can be
+read back; `games.test.ts` checks that every option whose name contains `pass` is marked.
+
 ## Secrets
 
 - User-entered secrets (passwords) are normal options. They end up in the container environment,

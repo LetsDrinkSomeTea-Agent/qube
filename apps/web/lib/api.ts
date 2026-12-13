@@ -88,3 +88,23 @@ export const deleteContainer = async (id: string, options: DeleteOptions = {}) =
   const query = { force, removeData };
   return call(() => api.container({ id }).delete(undefined, { query }));
 };
+
+export const getContainerOptions = async (id: string) =>
+  call(() => api.container({ id }).options.get());
+
+export type UpdateOptionsRequest = Parameters<
+  ReturnType<typeof api.container>['options']['put']
+>[0];
+
+export const updateContainerOptions = async (id: string, requestBody: UpdateOptionsRequest) =>
+  call(() => api.container({ id }).options.put(requestBody));
+
+export const listBackups = async (id: string) => call(() => api.container({ id }).backups.get());
+
+export const createBackup = async (id: string) => call(() => api.container({ id }).backups.post());
+
+export const deleteBackup = async (id: string, backupId: string) =>
+  call(() => api.container({ id }).backups({ backupId }).delete());
+
+export const restoreBackup = async (id: string, backupId: string) =>
+  call(() => api.container({ id }).restore.post({ backupId }));

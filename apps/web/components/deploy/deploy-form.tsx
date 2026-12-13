@@ -13,11 +13,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import { createServer } from '@/lib/api';
+import { createServer, updateContainerOptions } from '@/lib/api';
 import {
   buildFields,
+  forEditing,
   initialValues,
   isVisible,
+  optionsToValues,
   parseServerError,
   requiredMemoryMb,
   requiresEula,
@@ -40,6 +42,17 @@ const MAX_NAME_LENGTH = 64;
 const MAX_SUBDOMAIN_LENGTH = 40;
 const EULA_URL = 'https://aka.ms/MinecraftEULA';
 
+/** Ein vorhandener Server, dessen Einstellungen das Formular ändert (statt einen neuen anzulegen). */
+export interface EditedServer {
+  containerId: string;
+  /** Subdomain eines Web-Spiels; sie lässt sich nicht ändern. */
+  subdomain: string | null;
+  /** Läuft er, startet der Server nach dem Ändern wieder. */
+  running: boolean;
+  /** Gespeicherte Optionen ohne Geheimnisse (GET /container/:id/options). */
+  currentOptions: Record<string, unknown>;
+}
+
 interface DeployFormProps {
   game: GameInfo;
   /** Vorschlag für den Servernamen; sonst „My <Spiel> server“. */
@@ -50,6 +63,8 @@ interface DeployFormProps {
   basePath: string;
   /** Verfügbarer Arbeitsspeicher des Hosts (GET /system); null/undefined, wenn unbekannt. */
   availableMemoryMb?: number | null;
+  /** Gesetzt: vorhandenen Server ändern; Passwörter bleiben leer und behalten dann ihren Wert. */
+  editing?: EditedServer;
 }
 
 export function DeployForm({
@@ -58,19 +73,25 @@ export function DeployForm({
   presetOptions,
   basePath,
   availableMemoryMb,
+  editing,
 }: DeployFormProps) {
-  const fields = useMemo(() => buildFields(game), [game]);
+  const fields = useMemo(
+    () => (editing ? forEditing(buildFields(game)) : buildFields(game)),
+    [game, editing]
+  );
   const [name, setName] = useState(defaultName ?? `My ${game.name} server`);
   const [subdomain, setSubdomain] = useState('');
   const [startOnDeploy, setStartOnDeploy] = useState(false);
   const [eula, setEula] = useState(false);
-  const [values, setValues] = useState<FormValues>(() => initialValues(fields, presetOptions));
+  const [values, setValues] = useState<FormValues>(() =>
+    editing ? optionsToValues(fields, editing.currentOptions) : initialValues(fields, presetOptions)
+  );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [generalErrors, setGeneralErrors] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
 
-  const needsEula = requiresEula(game.id);
+  const needsEula = !editing && requiresEula(game.id);
 
   const clearError = (key: string) =>
     setErrors((previous) => {
@@ -98,13 +119,16 @@ export function DeployForm({
     if (Object.keys(found).length > 0) return;
 
     setPending(true);
-    const { data, error } = await createServer({
-      game: game.id,
-      name: name.trim(),
-      subdomain: game.http ? subdomain.trim() || undefined : undefined,
-      options: toOptions(fields, values),
-      startOnDeploy,
-    });
+    const options = toOptions(fields, values);
+    const { data, error } = editing
+      ? await updateContainerOptions(editing.containerId, { name: name.trim(), options })
+      : await createServer({
+          game: game.id,
+          name: name.trim(),
+          subdomain: game.http ? subdomain.trim() || undefined : undefined,
+          options,
+          startOnDeploy,
+        });
 
     if (error || !data) {
       const parsed = parseServerError(error ?? 'Unknown error', [
@@ -119,7 +143,7 @@ export function DeployForm({
         ...(subdomainError ? { _subdomain: subdomainError } : {}),
       });
       setGeneralErrors(parsed.general);
-      toast.error('Deployment failed');
+      toast.error(editing ? 'Saving the settings failed' : 'Deployment failed');
       setPending(false);
       return;
     }
@@ -133,7 +157,8 @@ export function DeployForm({
       <DeployProgress
         jobId={jobId}
         serverName={name.trim()}
-        startOnDeploy={startOnDeploy}
+        startOnDeploy={editing ? editing.running : startOnDeploy}
+        mode={editing ? 'update' : 'deploy'}
         basePath={basePath}
         onBack={() => setJobId(null)}
       />
@@ -144,7 +169,11 @@ export function DeployForm({
     <Card>
       <CardHeader>
         <CardTitle>Configuration</CardTitle>
-        <CardDescription>Customize your {game.name} server.</CardDescription>
+        <CardDescription>
+          {editing
+            ? `Change the settings of this ${game.name} server. It restarts to apply them.`
+            : `Customize your ${game.name} server.`}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
@@ -173,7 +202,15 @@ export function DeployForm({
             {errors._name && <FieldError>{errors._name}</FieldError>}
           </Field>
 
-          {game.http && (
+          {game.http && editing && (
+            <Field>
+              <FieldLabel htmlFor="server-subdomain">Subdomain</FieldLabel>
+              <Input id="server-subdomain" value={editing.subdomain ?? ''} disabled readOnly />
+              <FieldDescription>The subdomain cannot be changed.</FieldDescription>
+            </Field>
+          )}
+
+          {game.http && !editing && (
             <Field data-invalid={Boolean(errors._subdomain)}>
               <FieldLabel htmlFor="server-subdomain">Subdomain</FieldLabel>
               <Input
@@ -215,45 +252,47 @@ export function DeployForm({
               ))}
           </div>
 
-          <Card>
-            <CardContent className="flex flex-col gap-4">
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldLabel htmlFor="start-on-deploy">Start on deploy</FieldLabel>
-                  <FieldDescription>Start the server right after it is created.</FieldDescription>
-                </FieldContent>
-                <Switch
-                  id="start-on-deploy"
-                  checked={startOnDeploy}
-                  onCheckedChange={setStartOnDeploy}
-                />
-              </Field>
-              {needsEula && (
-                <Field orientation="horizontal" data-invalid={Boolean(errors._eula)}>
-                  <Checkbox
-                    id="accept-eula"
-                    checked={eula}
-                    aria-invalid={Boolean(errors._eula)}
-                    onCheckedChange={(checked) => {
-                      setEula(checked === true);
-                      clearError('_eula');
-                    }}
-                  />
+          {!editing && (
+            <Card>
+              <CardContent className="flex flex-col gap-4">
+                <Field orientation="horizontal">
                   <FieldContent>
-                    <FieldLabel htmlFor="accept-eula">
-                      I accept the Minecraft EULA<span aria-hidden="true">*</span>
-                    </FieldLabel>
-                    <FieldDescription>
-                      <a href={EULA_URL} target="_blank" rel="noopener noreferrer">
-                        Minecraft End User License Agreement
-                      </a>
-                    </FieldDescription>
-                    {errors._eula && <FieldError>{errors._eula}</FieldError>}
+                    <FieldLabel htmlFor="start-on-deploy">Start on deploy</FieldLabel>
+                    <FieldDescription>Start the server right after it is created.</FieldDescription>
                   </FieldContent>
+                  <Switch
+                    id="start-on-deploy"
+                    checked={startOnDeploy}
+                    onCheckedChange={setStartOnDeploy}
+                  />
                 </Field>
-              )}
-            </CardContent>
-          </Card>
+                {needsEula && (
+                  <Field orientation="horizontal" data-invalid={Boolean(errors._eula)}>
+                    <Checkbox
+                      id="accept-eula"
+                      checked={eula}
+                      aria-invalid={Boolean(errors._eula)}
+                      onCheckedChange={(checked) => {
+                        setEula(checked === true);
+                        clearError('_eula');
+                      }}
+                    />
+                    <FieldContent>
+                      <FieldLabel htmlFor="accept-eula">
+                        I accept the Minecraft EULA<span aria-hidden="true">*</span>
+                      </FieldLabel>
+                      <FieldDescription>
+                        <a href={EULA_URL} target="_blank" rel="noopener noreferrer">
+                          Minecraft End User License Agreement
+                        </a>
+                      </FieldDescription>
+                      {errors._eula && <FieldError>{errors._eula}</FieldError>}
+                    </FieldContent>
+                  </Field>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <MemoryHint
             requiredMb={requiredMemoryMb(game, fields, values)}
@@ -262,7 +301,13 @@ export function DeployForm({
 
           <Button type="submit" className="w-full" size="lg" disabled={pending}>
             {pending ? <Spinner /> : <IconCpu className="w-4 h-4 mr-2" />}
-            {pending ? 'Deploying...' : 'Deploy server'}
+            {editing
+              ? pending
+                ? 'Saving...'
+                : 'Save changes'
+              : pending
+                ? 'Deploying...'
+                : 'Deploy server'}
           </Button>
         </form>
       </CardContent>

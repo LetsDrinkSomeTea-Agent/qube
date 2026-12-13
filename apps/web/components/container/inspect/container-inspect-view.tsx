@@ -3,9 +3,12 @@
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { BackupPolicy } from '@/lib/backups';
+import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/lib/format';
 import { ConnectionAddress } from '@/components/container/connection-address';
 import type { ContainerInfo } from '@/types/container';
+import { BackupsCard } from './backups-card';
 import { ContainerActionsBar } from './container-actions-bar';
 import { PlayersCard } from './players-card';
 import { ResourcesCard } from './resources-card';
@@ -19,6 +22,8 @@ interface ContainerInspectViewProps {
   container: ContainerInfo;
   /** Für Download-Link und Log-Stream: ein <a>/EventSource bekommt den basePath nicht automatisch. */
   basePath: string;
+  /** Zeitplan der automatischen Backups (GET /system); undefined, wenn unbekannt. */
+  backupPolicy?: BackupPolicy;
 }
 
 function InfoCard({
@@ -41,8 +46,13 @@ function InfoCard({
   );
 }
 
-export function ContainerInspectView({ container, basePath }: ContainerInspectViewProps) {
+export function ContainerInspectView({
+  container,
+  basePath,
+  backupPolicy,
+}: ContainerInspectViewProps) {
   const isRunning = container.status.toLowerCase() === 'running';
+  const hasData = Boolean(container.labels['qube.server.datapath']);
 
   return (
     <div className="flex flex-col gap-6 w-full">
@@ -71,9 +81,15 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
       </div>
 
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[480px]">
+        <TabsList
+          className={cn(
+            'grid w-full',
+            hasData ? 'grid-cols-5 lg:w-[600px]' : 'grid-cols-4 lg:w-[480px]'
+          )}
+        >
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="console">Console</TabsTrigger>
+          {hasData && <TabsTrigger value="backups">Backups</TabsTrigger>}
           <TabsTrigger value="environment">Environment</TabsTrigger>
           <TabsTrigger value="network">Network</TabsTrigger>
         </TabsList>
@@ -144,6 +160,18 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
             placeholder={COMMAND_EXAMPLES[container.game]}
           />
         </TabsContent>
+
+        {/* Backups Tab: wie die Konsole erst beim Öffnen eingehängt (lädt dann die Liste) */}
+        {hasData && (
+          <TabsContent value="backups" className="mt-4">
+            <BackupsCard
+              containerId={container.id}
+              isRunning={isRunning}
+              policy={backupPolicy}
+              basePath={basePath}
+            />
+          </TabsContent>
+        )}
 
         {/* Environment Tab */}
         <TabsContent value="environment" className="mt-4">
