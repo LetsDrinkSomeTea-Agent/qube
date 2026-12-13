@@ -9,6 +9,7 @@ import {
   isEntryInRoot,
   isGzip,
   planRestore,
+  repackArchive,
 } from './restore';
 
 describe('planRestore', () => {
@@ -214,5 +215,66 @@ describe('entryProblem', () => {
     expect(entryProblem({ name: 'data/a//c', type: 'file' }, 'data', links)).toContain('below');
     expect(entryProblem({ name: 'data/a', type: 'file' }, 'data', links)).toContain('below');
     expect(entryProblem({ name: 'data/b', type: 'file' }, 'data', links)).toBe(null);
+  });
+});
+
+describe('repackArchive', () => {
+  const build = (entries: Array<{ header: Record<string, unknown>; body?: string }>) => {
+    const pack = tar.pack();
+    for (const { header, body } of entries) pack.entry(header as unknown as tar.Headers, body);
+    pack.finalize();
+    return pack;
+  };
+  const read = async (archive: Readable) => {
+    const extract = tar.extract();
+    const seen: Array<{ name: string; type?: string | null; mode?: number; body: string }> = [];
+    extract.on('entry', (header, stream, next) => {
+      let body = '';
+      stream.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      stream.on('end', () => {
+        seen.push({ name: header.name, type: header.type, mode: header.mode, body });
+        next();
+      });
+    });
+    const done = new Promise((resolve, reject) => {
+      extract.on('finish', resolve);
+      extract.on('error', reject);
+      archive.on('error', reject);
+    });
+    archive.pipe(extract);
+    await done;
+    return seen;
+  };
+
+  test('keeps valid entries with normalized names and plain modes', async () => {
+    const out = await read(
+      repackArchive(
+        build([
+          { header: { name: './world/', type: 'directory', mode: 0o4755 } },
+          { header: { name: 'world//a.txt', mode: 0o6644 }, body: 'hi' },
+        ]),
+        { root: 'world', gzip: false }
+      )
+    );
+    expect(out).toEqual([
+      { name: 'world', type: 'directory', mode: 0o755, body: '' },
+      { name: 'world/a.txt', type: 'file', mode: 0o644, body: 'hi' },
+    ]);
+  });
+
+  test('fails on an entry outside the root instead of passing it on', async () => {
+    const archive = repackArchive(
+      build([
+        { header: { name: 'world/ok.txt' }, body: 'ok' },
+        { header: { name: 'world/x', type: 'symlink', linkname: '/etc' } },
+      ]),
+      { root: 'world', gzip: false }
+    );
+    const drained = new Promise((resolve, reject) => {
+      archive.on('error', reject);
+      archive.on('end', resolve);
+      archive.on('data', () => undefined);
+    });
+    await expect(drained).rejects.toBeInstanceOf(InvalidArchive);
   });
 });

@@ -137,3 +137,61 @@ export async function checkArchive(
   if (entries === 0) throw new InvalidArchive('the archive is empty');
   return entries;
 }
+
+/**
+ * Re-packs a checked archive: only files, folders and links that pass entryProblem, with
+ * normalized names and plain headers (no pax/global headers, no user/group names, no special mode
+ * bits). Docker extracts this copy, never the uploaded bytes – so Docker's tar parser cannot read
+ * the archive differently from the check. Fails (destroying the output) on the first bad entry.
+ */
+export function repackArchive(
+  source: Readable,
+  options: { root: string; gzip: boolean }
+): Readable {
+  const extract = tar.extract();
+  const pack = tar.pack();
+  const links = new Set<string>();
+  const fail = (error: Error) => {
+    source.destroy();
+    extract.destroy();
+    pack.destroy(error);
+  };
+
+  extract.on('entry', (header, stream, next) => {
+    stream.on('error', () => undefined);
+    const problem = entryProblem(header, options.root, links);
+    if (problem) {
+      fail(new InvalidArchive(problem));
+      return;
+    }
+    const type = header.type ?? 'file';
+    const clean = {
+      name: normalizedPath(header.name),
+      type,
+      mode: (header.mode ?? (type === 'directory' ? 0o755 : 0o644)) & 0o777,
+      uid: header.uid ?? 0,
+      gid: header.gid ?? 0,
+      mtime: header.mtime,
+      ...(type === 'symlink' ? { linkname: header.linkname ?? '' } : {}),
+      ...(type === 'link' ? { linkname: normalizedPath(header.linkname ?? '') } : {}),
+    };
+    if (type === 'file') {
+      const entry = pack.entry({ ...clean, size: header.size ?? 0 }, (error) =>
+        error ? fail(error) : next()
+      );
+      stream.pipe(entry);
+    } else {
+      pack.entry(clean, (error) => (error ? fail(error) : undefined));
+      stream.on('end', next);
+      stream.resume();
+    }
+  });
+  extract.on('finish', () => pack.finalize());
+  extract.on('error', (error) => fail(error));
+  source.on('error', (error) => fail(error));
+
+  const input = options.gzip ? source.pipe(createGunzip()) : source;
+  if (options.gzip) input.on('error', (error) => fail(error));
+  input.pipe(extract);
+  return pack;
+}

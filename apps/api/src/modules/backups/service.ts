@@ -12,7 +12,7 @@ import { describeError } from '../servers/service';
 import { readBackupConfig } from './config';
 import { isBackupId, toBackupTarget } from './names';
 import type { BackupKind, BackupTarget } from './names';
-import { InvalidArchive, checkArchive, isGzip, planRestore } from './restore';
+import { InvalidArchive, checkArchive, isGzip, planRestore, repackArchive } from './restore';
 import type { RestorePlan } from './restore';
 import {
   deleteBackup,
@@ -206,14 +206,22 @@ export class BackupService {
     safety: BackupEntry
   ) {
     try {
-      await this.putData(target, plan, archive.open());
+      await this.putData(
+        target,
+        plan,
+        repackArchive(archive.open(), { root: plan.root, gzip: archive.gzip })
+      );
     } catch (error) {
       console.error(`Restore of '${target.name}' failed: ${describeError(error)}`);
       const reason = `Restore failed (${describeError(error)}).`;
       try {
         const path = await findBackupFile(readBackupConfig().dir, target.key, safety.id);
         if (!path) throw new Error(`${safety.id} is missing`);
-        await this.putData(target, plan, createReadStream(path));
+        await this.putData(
+          target,
+          plan,
+          repackArchive(createReadStream(path), { root: plan.root, gzip: true })
+        );
       } catch (rollbackError) {
         throw status(
           500,
