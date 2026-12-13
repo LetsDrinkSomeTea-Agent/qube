@@ -12,6 +12,16 @@ import { useEffect, useState } from 'react';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
+// Web-Spiele laufen im Browser unter eigener Subdomain, Spieleserver brauchen den Spiel-Client und DOMAIN:Port.
+const GAME_GROUPS = [
+  { title: 'Browser games', hint: 'Played in the browser via their own link.', isWeb: true },
+  {
+    title: 'Game servers',
+    hint: 'Players join with the game client at address:port.',
+    isWeb: false,
+  },
+] as const;
+
 interface BrowseViewProps {
   games: GameInfo[];
   gamesError: string | null;
@@ -55,23 +65,33 @@ export function BrowseView({ games, gamesError }: BrowseViewProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4 xl:grid-cols-5">
-            {games.map((game) => (
-              <SoftwareCard
-                key={game.id}
-                title={game.name}
-                description={game.description}
-                icon={getGameIcon(game.id)}
-                category={game.category}
-                href={`/deploy/${game.id}`}
-              />
-            ))}
-            {!gamesError && games.length === 0 && (
-              <div className="col-span-full text-center py-12 text-muted-foreground">
-                No games available.
+          {GAME_GROUPS.map(({ title, hint, isWeb }) => {
+            const group = games.filter((game) => game.http === isWeb);
+            if (group.length === 0) return null;
+            return (
+              <div key={title} className="flex flex-col gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold tracking-tight md:text-xl">{title}</h2>
+                  <p className="text-sm text-muted-foreground">{hint}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4 xl:grid-cols-5">
+                  {group.map((game) => (
+                    <SoftwareCard
+                      key={game.id}
+                      title={game.name}
+                      description={game.description}
+                      icon={getGameIcon(game.id)}
+                      category={game.category}
+                      href={`/deploy/${game.id}`}
+                    />
+                  ))}
+                </div>
               </div>
-            )}
-          </div>
+            );
+          })}
+          {!gamesError && games.length === 0 && (
+            <div className="text-center py-12 text-muted-foreground">No games available.</div>
+          )}
         </section>
 
         <section className="flex flex-col gap-4 md:gap-6">
