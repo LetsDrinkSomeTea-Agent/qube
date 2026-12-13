@@ -36,7 +36,7 @@ links:
 - [x] Beschriftete Aktionen, Löschen in der Liste nur mit Bestätigung
 - [x] Deploy-Formular: freier RAM des Hosts sichtbar (Port ist schon automatisch)
 - [x] Live-Konsole (Logs + Befehle zusammen), Spielerliste, CPU/RAM je Server (Speicherlimit gibt es schon)
-- [~] Einstellungen nachträglich ändern (Container neu, Volume bleibt), geplante Backups + Wiederherstellen
+- [x] Einstellungen nachträglich ändern (Container neu, Volume bleibt), geplante Backups + Wiederherstellen (inkl. Upload, Sicherheits-Backup)
 
 ## Später
 - [ ] DNS-Automatik: qube legt SRV-Records an (Minecraft ohne Port), Provider-Schnittstelle, Hetzner zuerst
