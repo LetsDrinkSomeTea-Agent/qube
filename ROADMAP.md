@@ -24,6 +24,10 @@ links:
 - [x] Spiele als deklarative Definition im Code (ein Ort pro Spiel), generische API + Formular aus der Definition
 - [x] Neue Spiele: Valheim, Terraria, Factorio
 - [x] Satisfactory
+- [x] Pixel Party (Web-Spiel)
+- [x] Yaygara (Web-Spiel)
+- [x] Depicture (Web-Spiel)
+- [x] TOSIOS (Web-Spiel)
 - [x] Eigene Domain je Server `<server>.qube.<domain>` (Wildcard-DNS) + Port, Web-Spiele per Traefik mit HTTPS
 - [x] Traefik im Compose mit Let's Encrypt (DNS-01, Wildcard-Zertifikat), Web-UI unter `qube.<domain>`
 - [x] Test lokal im LXC unter `*.qube-test.letsdrinksometea.de` (LAN)

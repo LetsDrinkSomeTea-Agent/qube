@@ -34,18 +34,22 @@ function badRequest(run: () => unknown): string {
 }
 
 describe('registry', () => {
-  test('contains the seven games with unique ids', () => {
+  test('contains all eleven games with unique ids', () => {
     const ids = GAMES.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual(
       [
+        'depicture',
         'factorio',
         'minecraft-bedrock',
         'minecraft-java',
+        'pixel-party',
         'satisfactory',
         'scribblers',
         'terraria',
+        'tosios',
         'valheim',
+        'yaygara',
       ].sort()
     );
   });
@@ -299,6 +303,37 @@ describe('game definitions', () => {
     const locked = terraria.cmd?.(parse('terraria', { password: 'pw123' })) ?? [];
     expect(locked.slice(locked.indexOf('-password'))).toEqual(['-password', 'pw123']);
     expect(open).toContain('-autocreate');
+  });
+});
+
+describe('browser party games', () => {
+  const webGames = [
+    ['pixel-party', 'wansors/pixel-party', 3000],
+    ['yaygara', 'mertskaplan/yaygara', 80],
+    ['depicture', 'alxl/depicture', 6465],
+    ['tosios', 'halftheopposite/tosios', 3001],
+  ] as const;
+
+  test.each(webGames)('%s: web game on %s port %d, no data, no host ports', (id, image, port) => {
+    const g = game(id);
+    expect(g.image).toBe(image);
+    expect(g.http).toEqual({ port });
+    expect(g.ports).toEqual([]);
+    expect(g.dataPath).toBeUndefined();
+    expect(g.memory?.(parse(id)).limitMb).toBeLessThanOrEqual(512);
+  });
+
+  test('Pixel Party passes the seats per room', () => {
+    expect(game('pixel-party').env(parse('pixel-party'), ctx)).toEqual({ ROOM_MAX_PLAYERS: '12' });
+    expect(game('pixel-party').env(parse('pixel-party', { maxPlayers: '6' }), ctx)).toEqual({
+      ROOM_MAX_PLAYERS: '6',
+    });
+    expect(badRequest(() => parse('pixel-party', { maxPlayers: 13 }))).toContain('maxPlayers:');
+  });
+
+  test.each(['yaygara', 'depicture', 'tosios'])('%s: needs no options and no env', (id) => {
+    expect(game(id).options.properties).toEqual({});
+    expect(game(id).env(parse(id), ctx)).toEqual({});
   });
 });
 

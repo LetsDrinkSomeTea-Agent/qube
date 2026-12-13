@@ -1,9 +1,13 @@
 import {
   IconBuildingFactory2,
+  IconConfetti,
+  IconCrosshair,
   IconCube,
   IconDeviceGamepad,
   IconDeviceGamepad2,
   IconEngine,
+  IconMasksTheater,
+  IconPalette,
   IconPencil,
   IconPick,
   IconSword,
@@ -20,6 +24,10 @@ const GAME_ICONS: Record<string, Icon> = {
   terraria: IconPick,
   factorio: IconBuildingFactory2,
   satisfactory: IconEngine,
+  'pixel-party': IconConfetti,
+  yaygara: IconMasksTheater,
+  depicture: IconPalette,
+  tosios: IconCrosshair,
 };
 
 export const getGameIcon = (gameId: string): Icon => GAME_ICONS[gameId] ?? IconDeviceGamepad2;
