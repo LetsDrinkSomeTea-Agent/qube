@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { IconTrash } from '@tabler/icons-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,38 +10,37 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 
 interface DeleteContainerDialogProps {
   containerName: string;
-  disabled: boolean;
-  loading: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** Daten liegen in einem qube-Volume (nur dann kann die API sie mitlöschen). */
   canRemoveData: boolean;
   onConfirm: (removeData: boolean) => void;
 }
 
+/** Bestätigung zum Löschen; der Auslöser (Knopf oder Menüeintrag) gehört dem Aufrufer. */
 export function DeleteContainerDialog({
   containerName,
-  disabled,
-  loading,
+  open,
+  onOpenChange,
   canRemoveData,
   onConfirm,
 }: DeleteContainerDialogProps) {
   const [removeData, setRemoveData] = useState(false);
 
   return (
-    <AlertDialog onOpenChange={() => setRemoveData(false)}>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled}>
-          {!loading ? <IconTrash className="w-4 h-4 text-red-500" /> : <Spinner />}
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        setRemoveData(false);
+        onOpenChange(next);
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete container?</AlertDialogTitle>

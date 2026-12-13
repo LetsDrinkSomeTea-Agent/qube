@@ -1,4 +1,4 @@
-const DEFAULT_TARGET = '/container';
+const DEFAULT_TARGET = '/';
 
 /** Lässt nur seiten-interne Pfade als Login-Ziel zu (kein Open Redirect). */
 export function sanitizeNextPath(raw: unknown, fallback = DEFAULT_TARGET): string {

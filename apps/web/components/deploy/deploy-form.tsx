@@ -19,6 +19,7 @@ import {
   initialValues,
   isVisible,
   parseServerError,
+  requiredMemoryMb,
   requiresEula,
   toOptions,
   validateFields,
@@ -29,9 +30,10 @@ import {
 } from '@/lib/game-form';
 import { cn } from '@/lib/utils';
 import { IconCpu } from '@tabler/icons-react';
-import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { DeployProgress } from './deploy-progress';
+import { MemoryHint } from './memory-hint';
 import { OptionField } from './option-field';
 
 const MAX_NAME_LENGTH = 64;
@@ -44,10 +46,19 @@ interface DeployFormProps {
   defaultName?: string;
   /** Optionswerte, die die Auswahl überschreiben (z. B. ein gewähltes Modpack). */
   presetOptions?: FormValues;
+  /** Für die Event-Verbindung zum Deploy-Fortschritt (ein EventSource bekommt den basePath nicht automatisch). */
+  basePath: string;
+  /** Verfügbarer Arbeitsspeicher des Hosts (GET /system); null/undefined, wenn unbekannt. */
+  availableMemoryMb?: number | null;
 }
 
-export function DeployForm({ game, defaultName, presetOptions }: DeployFormProps) {
-  const router = useRouter();
+export function DeployForm({
+  game,
+  defaultName,
+  presetOptions,
+  basePath,
+  availableMemoryMb,
+}: DeployFormProps) {
   const fields = useMemo(() => buildFields(game), [game]);
   const [name, setName] = useState(defaultName ?? `My ${game.name} server`);
   const [subdomain, setSubdomain] = useState('');
@@ -57,6 +68,7 @@ export function DeployForm({ game, defaultName, presetOptions }: DeployFormProps
   const [errors, setErrors] = useState<FieldErrors>({});
   const [generalErrors, setGeneralErrors] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
 
   const needsEula = requiresEula(game.id);
 
@@ -89,7 +101,7 @@ export function DeployForm({ game, defaultName, presetOptions }: DeployFormProps
     const { data, error } = await createServer({
       game: game.id,
       name: name.trim(),
-      subdomain: subdomain.trim() || undefined,
+      subdomain: game.http ? subdomain.trim() || undefined : undefined,
       options: toOptions(fields, values),
       startOnDeploy,
     });
@@ -112,8 +124,20 @@ export function DeployForm({ game, defaultName, presetOptions }: DeployFormProps
       return;
     }
 
-    toast.success('Server deployed');
-    router.push(`/container/${data.id}`);
+    setPending(false);
+    setJobId(data.jobId);
+  }
+
+  if (jobId) {
+    return (
+      <DeployProgress
+        jobId={jobId}
+        serverName={name.trim()}
+        startOnDeploy={startOnDeploy}
+        basePath={basePath}
+        onBack={() => setJobId(null)}
+      />
+    );
   }
 
   return (
@@ -149,25 +173,27 @@ export function DeployForm({ game, defaultName, presetOptions }: DeployFormProps
             {errors._name && <FieldError>{errors._name}</FieldError>}
           </Field>
 
-          <Field data-invalid={Boolean(errors._subdomain)}>
-            <FieldLabel htmlFor="server-subdomain">Subdomain</FieldLabel>
-            <Input
-              id="server-subdomain"
-              value={subdomain}
-              maxLength={MAX_SUBDOMAIN_LENGTH}
-              placeholder="optional"
-              autoComplete="off"
-              aria-invalid={Boolean(errors._subdomain)}
-              onChange={(event) => {
-                setSubdomain(event.target.value);
-                clearError('_subdomain');
-              }}
-            />
-            <FieldDescription>
-              {subdomain.trim() ? `${subdomain.trim()}.…` : 'Derived from the server name.'}
-            </FieldDescription>
-            {errors._subdomain && <FieldError>{errors._subdomain}</FieldError>}
-          </Field>
+          {game.http && (
+            <Field data-invalid={Boolean(errors._subdomain)}>
+              <FieldLabel htmlFor="server-subdomain">Subdomain</FieldLabel>
+              <Input
+                id="server-subdomain"
+                value={subdomain}
+                maxLength={MAX_SUBDOMAIN_LENGTH}
+                placeholder="optional"
+                autoComplete="off"
+                aria-invalid={Boolean(errors._subdomain)}
+                onChange={(event) => {
+                  setSubdomain(event.target.value);
+                  clearError('_subdomain');
+                }}
+              />
+              <FieldDescription>
+                {subdomain.trim() ? `${subdomain.trim()}.…` : 'Derived from the server name.'}
+              </FieldDescription>
+              {errors._subdomain && <FieldError>{errors._subdomain}</FieldError>}
+            </Field>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {fields
@@ -228,6 +254,11 @@ export function DeployForm({ game, defaultName, presetOptions }: DeployFormProps
               )}
             </CardContent>
           </Card>
+
+          <MemoryHint
+            requiredMb={requiredMemoryMb(game, fields, values)}
+            availableMb={availableMemoryMb}
+          />
 
           <Button type="submit" className="w-full" size="lg" disabled={pending}>
             {pending ? <Spinner /> : <IconCpu className="w-4 h-4 mr-2" />}

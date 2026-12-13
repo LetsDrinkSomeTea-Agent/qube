@@ -17,7 +17,7 @@ describe('sanitizeNextPath', () => {
     '/\\evil',
     '/login',
     '/login?next=/x',
-  ])('fällt bei %p auf /container zurück', (raw) => {
-    expect(sanitizeNextPath(raw)).toBe('/container');
+  ])('fällt bei %p auf das Dashboard zurück', (raw) => {
+    expect(sanitizeNextPath(raw)).toBe('/');
   });
 });

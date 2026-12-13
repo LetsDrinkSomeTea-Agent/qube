@@ -26,3 +26,24 @@ export function formatDate(iso: string): string {
 }
 
 export const formatNumber = (value: number) => numberFormat.format(value);
+
+const BYTES_PER_MB = 1024 * 1024;
+
+/** Megabyte-Wert mit Tausendertrenner, z. B. "2,048 MB". */
+export const formatMb = (megabytes: number) => `${formatNumber(Math.round(megabytes))} MB`;
+
+/** "512 / 2,048 MB"; ohne Limit nur der genutzte Wert. */
+export function formatMbUsage(usedMb: number, limitMb: number | null): string {
+  if (limitMb === null) return formatMb(usedMb);
+  return `${formatNumber(Math.round(usedMb))} / ${formatMb(limitMb)}`;
+}
+
+/** Download-Fortschritt in Bytes als "123 / 336 MB". */
+export function formatByteProgress(currentBytes: number, totalBytes: number): string {
+  const current = formatNumber(Math.round(currentBytes / BYTES_PER_MB));
+  return `${current} / ${formatMb(totalBytes / BYTES_PER_MB)}`;
+}
+
+/** CPU-Auslastung wie `docker stats`: 100 = ein voller Kern. */
+export const formatPercent = (value: number) =>
+  `${numberFormat.format(Math.round(value * 10) / 10)} %`;

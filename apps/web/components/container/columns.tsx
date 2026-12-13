@@ -1,78 +1,103 @@
 import type { ContainerInfo } from '@/types/container';
+import type { ContainerStats } from '@/types/monitoring';
 import { ColumnDef } from '@tanstack/react-table';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import {
   IconDots,
   IconPlayerPlayFilled,
   IconPlayerStopFilled,
+  IconReload,
   IconSearch,
-  IconTrashFilled,
+  IconTrash,
 } from '@tabler/icons-react';
 import { Button } from '../ui/button';
 import Link from 'next/link';
-import { deleteContainer, startContainer, stopContainer } from '@/lib/api';
-import { useRouter } from 'next/navigation';
+import { deleteContainer, restartContainer, startContainer, stopContainer } from '@/lib/api';
 import { Badge } from '../ui/badge';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatMbUsage } from '@/lib/format';
 import { ConnectionAddress } from './connection-address';
+import { DeleteContainerDialog } from './inspect/delete-container-dialog';
+import { useContainerAction } from './use-container-action';
+import { useState } from 'react';
+
+/** Zeile der Serverliste: der Server und, wenn er läuft, seine Auslastung. */
+export interface ContainerRow extends ContainerInfo {
+  stats?: ContainerStats;
+}
 
 function ContainerActions({ container }: { container: ContainerInfo }) {
-  const router = useRouter();
+  const { pending, run } = useContainerAction();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const isRunning = container.status === 'running';
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm">
-          <IconDots />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem>
-          <Link href={`/container/${container.id}`} className="flex items-center gap-2">
-            <IconSearch /> Inspect
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem>
-          {container.status === 'running' ? (
-            <div
-              onClick={async () => {
-                await stopContainer(container.id);
-                router.refresh();
-              }}
-              className="flex items-center gap-2"
-            >
-              <IconPlayerStopFilled /> Stop
-            </div>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" disabled={pending} aria-label="Actions">
+            <IconDots />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem asChild>
+            <Link href={`/container/${container.id}`}>
+              <IconSearch /> Inspect
+            </Link>
+          </DropdownMenuItem>
+          {isRunning ? (
+            <>
+              <DropdownMenuItem onSelect={() => run(() => stopContainer(container.id))}>
+                <IconPlayerStopFilled /> Stop
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => run(() => restartContainer(container.id))}>
+                <IconReload /> Restart
+              </DropdownMenuItem>
+            </>
           ) : (
-            <div
-              onClick={async () => {
-                await startContainer(container.id);
-                router.refresh();
-              }}
-              className="flex items-center gap-2"
-            >
+            <DropdownMenuItem onSelect={() => run(() => startContainer(container.id))}>
               <IconPlayerPlayFilled /> Start
-            </div>
+            </DropdownMenuItem>
           )}
-        </DropdownMenuItem>
-        <DropdownMenuItem>
-          <div
-            className="flex items-center text-red-400 gap-2"
-            onClick={() => deleteContainer(container.id).then(() => router.refresh())}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={isRunning}
+            onSelect={() => setDeleteOpen(true)}
           >
-            <IconTrashFilled /> Delete
-          </div>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <IconTrash /> Delete…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DeleteContainerDialog
+        containerName={container.name}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        canRemoveData={Boolean(container.labels['qube.server.volume'])}
+        onConfirm={(removeData) =>
+          run(() => deleteContainer(container.id, { removeData }), { success: 'Container deleted' })
+        }
+      />
+    </>
   );
 }
 
-const columnDefinitions: ColumnDef<ContainerInfo>[] = [
+function MemoryCell({ row }: { row: ContainerRow }) {
+  if (row.status !== 'running') return <span className="text-muted-foreground">-</span>;
+  if (!row.stats) return <span className="text-muted-foreground">…</span>;
+  return (
+    <span className="tabular-nums">
+      {formatMbUsage(row.stats.memoryUsedMb, row.stats.memoryLimitMb)}
+    </span>
+  );
+}
+
+const columnDefinitions: ColumnDef<ContainerRow>[] = [
   {
     accessorKey: 'name',
     header: 'Name',
@@ -100,6 +125,11 @@ const columnDefinitions: ColumnDef<ContainerInfo>[] = [
   {
     accessorKey: 'image',
     header: 'Image',
+  },
+  {
+    id: 'ram',
+    header: 'RAM',
+    cell: ({ row }) => <MemoryCell row={row.original} />,
   },
   {
     accessorKey: 'status',

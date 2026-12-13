@@ -11,11 +11,13 @@ import {
   NavigationMenuList,
 } from '../ui/navigation-menu';
 
-interface NavbarProps {
-  showBrowse?: boolean;
-}
+const NAV_LINKS = [
+  { href: '/', label: 'Dashboard' },
+  { href: '/browse', label: 'Deploy' },
+  { href: '/container', label: 'Servers' },
+];
 
-export default async function Navbar({ showBrowse = true }: NavbarProps) {
+export default async function Navbar() {
   const session = await getSession();
 
   return (
@@ -28,37 +30,30 @@ export default async function Navbar({ showBrowse = true }: NavbarProps) {
           </Link>
         </div>
 
-        <div className="hidden md:flex absolute left-1/2 -translate-x-1/2">
-          <NavigationMenu>
-            <NavigationMenuList>
-              {showBrowse && (
-                <NavigationMenuItem>
-                  <NavigationMenuLink asChild>
-                    <Link href="/browse">Browse</Link>
-                  </NavigationMenuLink>
-                </NavigationMenuItem>
-              )}
-              <NavigationMenuItem>
-                <NavigationMenuLink asChild>
-                  <Link href="/container">Containers</Link>
-                </NavigationMenuLink>
-              </NavigationMenuItem>
-            </NavigationMenuList>
-          </NavigationMenu>
-        </div>
+        {session && (
+          <div className="hidden md:flex absolute left-1/2 -translate-x-1/2">
+            <NavigationMenu>
+              <NavigationMenuList>
+                {NAV_LINKS.map(({ href, label }) => (
+                  <NavigationMenuItem key={href}>
+                    <NavigationMenuLink asChild>
+                      <Link href={href}>{label}</Link>
+                    </NavigationMenuLink>
+                  </NavigationMenuItem>
+                ))}
+              </NavigationMenuList>
+            </NavigationMenu>
+          </div>
+        )}
 
         <div className="flex flex-1 items-center justify-end space-x-2">
           <nav className="flex items-center gap-2">
-            {session ? (
+            {session && (
               <form action={logout}>
                 <Button variant="ghost" size="sm" type="submit">
                   Logout
                 </Button>
               </form>
-            ) : (
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/login">Login</Link>
-              </Button>
             )}
             <ModeToggle />
           </nav>

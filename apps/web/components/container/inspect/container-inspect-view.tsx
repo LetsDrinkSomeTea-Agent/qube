@@ -1,113 +1,64 @@
 'use client';
 
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  deleteContainer,
-  getContainerLogs,
-  restartContainer,
-  startContainer,
-  stopContainer,
-} from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { ConnectionAddress } from '@/components/container/connection-address';
 import type { ContainerInfo } from '@/types/container';
-import { DeleteContainerDialog } from './delete-container-dialog';
+import { ContainerActionsBar } from './container-actions-bar';
+import { PlayersCard } from './players-card';
+import { ResourcesCard } from './resources-card';
 import { ServerConsole } from './server-console';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import {
-  IconBox,
-  IconClock,
-  IconNetwork,
-  IconServer,
-  IconActivity,
-  IconPlayerStopFilled,
-  IconReload,
-  IconPlayerPlayFilled,
-  IconPlayerPauseFilled,
-  IconDownload,
-} from '@tabler/icons-react';
-import { useRouter } from 'next/navigation';
-import React, { useEffect } from 'react';
-import { toast } from 'sonner';
+import { IconBox, IconClock, IconNetwork, IconServer, IconActivity } from '@tabler/icons-react';
 
 /** Beispielbefehl nur für Minecraft Java; andere Spiele bekommen den neutralen Platzhalter. */
 const COMMAND_EXAMPLES: Record<string, string> = { 'minecraft-java': 'e.g. list' };
 
 interface ContainerInspectViewProps {
   container: ContainerInfo;
-  /** Für den Download-Link: ein <a> bekommt den basePath nicht automatisch. */
+  /** Für Download-Link und Log-Stream: ein <a>/EventSource bekommt den basePath nicht automatisch. */
   basePath: string;
+}
+
+function InfoCard({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <span className="text-muted-foreground [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
 }
 
 export function ContainerInspectView({ container, basePath }: ContainerInspectViewProps) {
   const isRunning = container.status.toLowerCase() === 'running';
-  const [loading, setLoading] = React.useState(false);
-  const router = useRouter();
-  const [logs, setLogs] = React.useState<string[]>([]);
-  const hasBackup = Boolean(container.labels['qube.server.datapath']);
-  const invokeCommand = async (func: (id: string) => Promise<unknown>) => {
-    setLoading(true);
-    try {
-      await func(container.id);
-    } finally {
-      setLoading(false);
-      router.refresh();
-    }
-  };
-
-  const removeContainer = async (removeData: boolean) => {
-    setLoading(true);
-    const { error } = await deleteContainer(container.id, { removeData });
-    setLoading(false);
-    if (error) {
-      toast.error(error);
-      return;
-    }
-    toast.success('Container deleted');
-    router.push('/container');
-  };
-
-  useEffect(() => {
-    // Fetch logs when component mounts
-    const fetchLogs = async () => {
-      const result = await getContainerLogs(container.id);
-      if (result.data) {
-        const log = result.data.logs.split('\n').filter((line) => line.trim() !== '');
-        setLogs(log);
-      } else if (result.error) {
-        setLogs([`Error fetching logs: ${JSON.stringify(result.error)}`]);
-      }
-    };
-
-    const interval = setInterval(() => {
-      fetchLogs();
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [container.id]);
 
   return (
     <div className="flex flex-col gap-6 w-full">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">{container.name}</h2>
-          <div className="mt-1 text-lg">
-            <ConnectionAddress address={container.address} />
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">{container.name}</h2>
+            <p className="text-muted-foreground flex items-center gap-2 mt-1">
+              <IconBox className="w-4 h-4" />
+              {container.containerName}
+              <span className="text-xs bg-muted px-2 py-0.5 rounded-full font-mono text-muted-foreground">
+                {container.id.substring(0, 12)}
+              </span>
+            </p>
           </div>
-          <p className="text-muted-foreground flex items-center gap-2 mt-1">
-            <IconBox className="w-4 h-4" />
-            {container.containerName}
-            <span className="text-xs bg-muted px-2 py-0.5 rounded-full font-mono text-muted-foreground">
-              {container.id.substring(0, 12)}
-            </span>
-          </p>
-        </div>
-        <div className="flex items-center gap-6">
           <Badge
             variant={isRunning ? 'default' : 'secondary'}
             className={isRunning ? 'bg-green-600 hover:bg-green-700' : ''}
@@ -115,122 +66,46 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
             <IconActivity className="w-3 h-3 mr-1" />
             {container.status}
           </Badge>
-          <div className="flex items-center gap-3">
-            <div className="flex items-end gap-3">
-              {isRunning ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => await invokeCommand(stopContainer)}
-                >
-                  {!loading ? <IconPlayerPauseFilled className="w-4 h-4" /> : <Spinner />}
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => await invokeCommand(startContainer)}
-                >
-                  {!loading ? <IconPlayerPlayFilled className="w-4 h-4" /> : <Spinner />}
-                </Button>
-              )}
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!isRunning}
-                onClick={async () => await invokeCommand(restartContainer)}
-              >
-                {!loading ? <IconReload className="w-4 h-4" /> : <Spinner />}
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!isRunning}
-                onClick={async () => await invokeCommand((id) => stopContainer(id, true))}
-              >
-                {!loading ? <IconPlayerStopFilled className="w-4 h-4 text-red-500" /> : <Spinner />}
-              </Button>
-              {hasBackup && (
-                <Button variant="outline" size="sm" asChild>
-                  <a href={`${basePath}/container/${container.id}/backup`} download>
-                    <IconDownload className="w-4 h-4" /> Download backup
-                  </a>
-                </Button>
-              )}
-              <DeleteContainerDialog
-                containerName={container.name}
-                disabled={isRunning}
-                loading={loading}
-                canRemoveData={Boolean(container.labels['qube.server.volume'])}
-                onConfirm={removeContainer}
-              />
-            </div>
-          </div>
         </div>
+        <ContainerActionsBar container={container} isRunning={isRunning} basePath={basePath} />
       </div>
 
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[400px]">
+        <TabsList className="grid w-full grid-cols-4 lg:w-[480px]">
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="console">Console</TabsTrigger>
           <TabsTrigger value="environment">Environment</TabsTrigger>
           <TabsTrigger value="network">Network</TabsTrigger>
-          <TabsTrigger value="logs">Logs</TabsTrigger>
         </TabsList>
 
         {/* Overview Tab */}
         <TabsContent value="overview" className="space-y-4 mt-4">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Image</CardTitle>
-                <IconServer className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-sm font-bold truncate" title={container.image}>
-                  {container.image}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Domain</CardTitle>
-                <IconNetwork className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-lg font-bold">{container.domain || '-'}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Created</CardTitle>
-                <IconClock className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-sm font-mono text-muted-foreground">
-                  {formatDateTime(container.createdAt)}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Started</CardTitle>
-                <IconClock className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-sm font-mono text-muted-foreground">
-                  {formatDateTime(container.startedAt)}
-                </div>
-              </CardContent>
-            </Card>
+            <InfoCard title="Image" icon={<IconServer />}>
+              <div className="text-sm font-bold truncate" title={container.image}>
+                {container.image}
+              </div>
+            </InfoCard>
+            <InfoCard title="Address" icon={<IconNetwork />}>
+              <ConnectionAddress address={container.address} className="text-sm" />
+            </InfoCard>
+            <InfoCard title="Created" icon={<IconClock />}>
+              <div className="text-sm font-mono text-muted-foreground">
+                {formatDateTime(container.createdAt)}
+              </div>
+            </InfoCard>
+            <InfoCard title="Started" icon={<IconClock />}>
+              <div className="text-sm font-mono text-muted-foreground">
+                {formatDateTime(container.startedAt)}
+              </div>
+            </InfoCard>
           </div>
-          {container.hasConsole && (
-            <ServerConsole
-              containerId={container.id}
-              placeholder={COMMAND_EXAMPLES[container.game]}
-            />
-          )}
+          <div className="grid gap-4 md:grid-cols-2">
+            <ResourcesCard containerId={container.id} isRunning={isRunning} />
+            {container.hasPlayers && (
+              <PlayersCard containerId={container.id} isRunning={isRunning} />
+            )}
+          </div>
           <Card>
             <CardHeader>
               <CardTitle>Labels</CardTitle>
@@ -256,6 +131,18 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Console Tab: der Inhalt wird erst beim Öffnen des Tabs eingehängt, der Stream startet dann */}
+        <TabsContent value="console" className="mt-4">
+          <ServerConsole
+            key={`${container.id}-${isRunning}`}
+            containerId={container.id}
+            isRunning={isRunning}
+            hasConsole={container.hasConsole}
+            basePath={basePath}
+            placeholder={COMMAND_EXAMPLES[container.game]}
+          />
         </TabsContent>
 
         {/* Environment Tab */}
@@ -324,38 +211,7 @@ export function ContainerInspectView({ container, basePath }: ContainerInspectVi
             </Card>
           </div>
         </TabsContent>
-
-        <TabsContent value="logs" className="mt-4">
-          <Card className=" border-zinc-800">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-zinc-100">Live Logs</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ScrollArea className="h-[400px] w-full rounded-md border p-4 font-mono text-sm">
-                {logs.map((log, index) => (
-                  <div key={index} className="pb-2">
-                    <span className={`text-sm ${getColorFromLog(log)}`}>{log.slice(3)}</span>
-                  </div>
-                ))}
-              </ScrollArea>
-            </CardContent>
-          </Card>
-        </TabsContent>
       </Tabs>
     </div>
   );
-}
-
-function getColorFromLog(log: string) {
-  if (log.includes('ERROR')) {
-    return 'text-red-500';
-  }
-  if (log.includes('WARN')) {
-    return 'text-yellow-400';
-  }
-
-  if (log.includes('INFO')) {
-    return 'text-blue-400';
-  }
-  return 'inherit';
 }

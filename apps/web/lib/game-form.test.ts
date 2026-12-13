@@ -5,6 +5,7 @@ import {
   initialValues,
   isVisible,
   parseServerError,
+  requiredMemoryMb,
   requiresEula,
   toOptions,
   validateFields,
@@ -247,4 +248,34 @@ describe('real game registry', () => {
       expect(validateFields(fields, initialValues(fields, passwords))).toEqual({});
     }
   );
+});
+
+describe('requiredMemoryMb', () => {
+  const memoryField = (defaultValue: string): FieldSpec => ({
+    name: 'memoryMb',
+    kind: 'slider',
+    label: 'Memory',
+    required: false,
+    defaultValue,
+  });
+
+  test('nimmt die Speicher-Option des Formulars', () => {
+    expect(
+      requiredMemoryMb({ defaultMemoryMb: 5120 }, [memoryField('4096')], { memoryMb: '2048' })
+    ).toBe(2048);
+  });
+
+  test('fällt ohne Speicher-Option auf den Standard des Spiels zurück', () => {
+    expect(requiredMemoryMb({ defaultMemoryMb: 1536 }, [], {})).toBe(1536);
+  });
+
+  test('ungültige Eingabe: Standard des Spiels', () => {
+    expect(
+      requiredMemoryMb({ defaultMemoryMb: 5120 }, [memoryField('4096')], { memoryMb: '' })
+    ).toBe(5120);
+  });
+
+  test('nichts bekannt: undefined', () => {
+    expect(requiredMemoryMb({}, [], {})).toBeUndefined();
+  });
 });

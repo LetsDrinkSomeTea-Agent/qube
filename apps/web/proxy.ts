@@ -3,7 +3,7 @@ import { trustProxy } from '@/lib/trust-proxy';
 import { readAuthConfig } from '@/lib/credentials';
 import { SESSION_COOKIE, verifySessionToken } from '@/lib/session';
 
-const PUBLIC_PATHS = new Set(['/', '/login']);
+const PUBLIC_PATHS = new Set(['/login']);
 
 /** nextUrl.clone() trägt hinter einem Reverse Proxy den internen Host (z. B. localhost:3000). */
 function externalOrigin(request: NextRequest): string {

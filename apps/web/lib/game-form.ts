@@ -256,3 +256,20 @@ export function parseServerError(message: string, knownFields: string[]): Server
 
 /** Minecraft verlangt die Zustimmung zur EULA, bevor der Server startet. */
 export const requiresEula = (gameId: string) => gameId.startsWith('minecraft');
+
+/**
+ * Arbeitsspeicher, den der Server voraussichtlich braucht: die Speicher-Option des Formulars,
+ * sonst der Standard des Spiels; undefined, wenn keines von beidem bekannt ist.
+ */
+export function requiredMemoryMb(
+  game: Pick<GameInfo, 'defaultMemoryMb'>,
+  fields: FieldSpec[],
+  values: FormValues
+): number | undefined {
+  const memoryField = fields.find(
+    (field) => field.kind === 'slider' && SLIDER_NAME.test(field.name)
+  );
+  const value = memoryField ? values[memoryField.name] : undefined;
+  if (typeof value === 'string' && NUMBER_TEXT.test(value.trim())) return Number(value);
+  return game.defaultMemoryMb;
+}

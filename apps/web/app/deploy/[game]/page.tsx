@@ -2,7 +2,8 @@ import { DeployForm } from '@/components/deploy/deploy-form';
 import Navbar from '@/components/navigation/navbar';
 import { CurseforgeNotice } from '@/components/browse/curseforge-notice';
 import { GameIcon } from '@/components/games/game-icons';
-import { listGames } from '@/lib/api';
+import { getSystemInfo, listGames } from '@/lib/api';
+import { getBasePath } from '@/lib/config';
 import { getModpackBySlug } from '@/lib/curseforge';
 import type { Modpack } from '@/types/modpack';
 import Image from 'next/image';
@@ -21,7 +22,10 @@ export default async function Page({ params, searchParams }: PageProps) {
   const { modpack: modpackParam } = await searchParams;
   const modpackSlug = Array.isArray(modpackParam) ? modpackParam[0] : modpackParam;
 
-  const { data: games, error: gamesError } = await listGames();
+  const [{ data: games, error: gamesError }, { data: system }] = await Promise.all([
+    listGames(),
+    getSystemInfo(),
+  ]);
   const game = games?.find((candidate) => candidate.id === gameId);
   if (games && !game) notFound();
 
@@ -84,6 +88,8 @@ export default async function Page({ params, searchParams }: PageProps) {
                 <DeployForm
                   key={game.id}
                   game={game}
+                  basePath={getBasePath()}
+                  availableMemoryMb={system?.memoryAvailableMb}
                   defaultName={modpack?.name}
                   presetOptions={modpack ? { type: 'AUTO_CURSEFORGE', cfSlug: modpack.slug } : {}}
                 />

@@ -30,14 +30,16 @@ function describeFailure({ status, value }: ApiFailure): string {
 }
 
 // Fehler als String zurückgeben: Eden-Fehlerobjekte lassen sich nicht an den Client serialisieren.
+// `status` ist der HTTP-Status des Fehlers (z. B. 409 = Server läuft nicht), null ohne Antwort.
 async function call<D>(request: () => Promise<{ data: D; error: ApiFailure | null }>) {
   await requireSession();
   try {
     const { data, error } = await request();
-    return { data, error: error ? describeFailure(error) : null };
+    const status = typeof error?.status === 'number' ? error.status : null;
+    return { data, error: error ? describeFailure(error) : null, status };
   } catch (cause) {
     console.error('API request failed:', cause);
-    return { data: null, error: 'API not reachable' };
+    return { data: null, error: 'API not reachable', status: null };
   }
 }
 
@@ -53,8 +55,19 @@ export const createServer = async (requestBody: CreateServerRequest) =>
 export const runServerCommand = async (id: string, cmd: string) =>
   call(() => api.container({ id }).command.post({ cmd }));
 
-export const getContainerLogs = async (id: string) =>
-  call(() => api.container({ id }).logs.get({ query: { type: 'stdout', tail: 100 } }));
+export const getJob = async (id: string) => call(() => api.servers.jobs({ id }).get());
+
+export const listJobs = async () => call(() => api.servers.jobs.get());
+
+export const getSystemInfo = async () => call(() => api.system.get());
+
+export const getContainerStats = async (id: string) =>
+  call(() => api.container({ id }).stats.get());
+
+/** Statistik aller laufenden Server in einem Aufruf, nach Container-id. */
+export const listContainerStats = async () => call(() => api.container.stats.get());
+
+export const getPlayers = async (id: string) => call(() => api.container({ id }).players.get());
 
 export const startContainer = async (id: string) => call(() => api.container({ id }).start.put());
 
