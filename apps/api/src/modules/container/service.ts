@@ -21,6 +21,7 @@ import { buildBackupFileName } from '../../utils/backup';
 import { readBackupConfig } from '../backups/config';
 import { serverKeyOf } from '../backups/names';
 import { removeServerBackups } from '../backups/store';
+import { deleteAutomation } from '../automation/store';
 
 const DATA_VOLUME_PREFIX = 'qube-data-';
 /** Tiny image for jobs on a server's volume while the server itself is stopped. */
@@ -435,7 +436,10 @@ export class ContainerService {
 
     if (removeData) {
       await this.removeServerData(containerId, labels);
-      await removeServerBackups(readBackupConfig().dir, serverKeyOf(Name, containerId));
+      const key = serverKeyOf(Name, containerId);
+      const { dir } = readBackupConfig();
+      await removeServerBackups(dir, key);
+      await deleteAutomation(dir, key);
     }
     return containerId;
   }

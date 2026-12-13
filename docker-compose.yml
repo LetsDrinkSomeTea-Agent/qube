@@ -21,6 +21,7 @@ services:
       - QUBE_BACKUP_DIR=/backups
       - QUBE_BACKUP_SCHEDULE
       - QUBE_BACKUP_KEEP
+      - QUBE_AUTO_STOP_MINUTES
       - QUBE_MAX_UPLOAD_MB
       - QUBE_API_TOKEN=${QUBE_API_TOKEN:?QUBE_API_TOKEN in .env setzen}
       - DOMAIN=${DOMAIN:?DOMAIN in .env setzen}

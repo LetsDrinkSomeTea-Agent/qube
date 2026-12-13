@@ -1,64 +1,41 @@
 import { describe, expect, test } from 'bun:test';
-import { parseCron } from '../../utils/cron';
-import { startMinuteScheduler } from './scheduler';
+import { selectDue } from './scheduler';
 
 const at = (iso: string) => new Date(iso);
 
-function setup(expression: string, task: () => Promise<void>) {
-  return startMinuteScheduler(parseCron(expression), task);
-}
+describe('selectDue', () => {
+  const servers = [
+    { name: 'daily', schedule: '30 4 * * *' },
+    { name: 'hourly', schedule: '30 * * * *' },
+    { name: 'evening', schedule: '0 20 * * *' },
+    { name: 'off', schedule: null },
+  ];
 
-describe('startMinuteScheduler', () => {
-  test('runs the task once in a matching minute, however often it is checked', () => {
-    let runs = 0;
-    const scheduler = setup('30 4 * * *', async () => void runs++);
-    scheduler.tick(at('2026-12-13T04:29:50'));
-    scheduler.tick(at('2026-12-13T04:30:05'));
-    scheduler.tick(at('2026-12-13T04:30:20'));
-    scheduler.tick(at('2026-12-13T04:30:50'));
-    scheduler.tick(at('2026-12-13T04:31:05'));
-    scheduler.stop();
-    expect(runs).toBe(1);
+  test('picks the servers whose schedule matches the minute', () => {
+    expect(selectDue(servers, [at('2026-12-13T04:30:00')]).map((server) => server.name)).toEqual([
+      'daily',
+      'hourly',
+    ]);
+    expect(selectDue(servers, [at('2026-12-13T20:00:00')]).map((server) => server.name)).toEqual([
+      'evening',
+    ]);
   });
 
-  test('runs again on the next day', async () => {
-    let runs = 0;
-    const scheduler = setup('30 4 * * *', async () => void runs++);
-    scheduler.tick(at('2026-12-13T04:30:05'));
-    await new Promise((resolve) => setTimeout(resolve, 1));
-    scheduler.tick(at('2026-12-14T04:30:05'));
-    scheduler.stop();
-    expect(runs).toBe(2);
+  test('picks nothing when no schedule matches', () => {
+    expect(selectDue(servers, [at('2026-12-13T04:31:00')])).toEqual([]);
   });
 
-  test('a run that is still going is skipped, not stacked', async () => {
-    let runs = 0;
-    let finish: () => void = () => undefined;
-    const scheduler = setup('* * * * *', () => {
-      runs++;
-      return new Promise<void>((resolve) => (finish = resolve));
-    });
-    scheduler.tick(at('2026-12-13T04:30:05'));
-    scheduler.tick(at('2026-12-13T04:31:05'));
-    expect(runs).toBe(1);
-    finish();
-    await Promise.resolve();
-    await Promise.resolve();
-    scheduler.tick(at('2026-12-13T04:32:05'));
-    scheduler.stop();
-    expect(runs).toBe(2);
+  test('a server without a schedule is never due', () => {
+    expect(selectDue([{ schedule: null }], [at('2026-12-13T04:00:00')])).toEqual([]);
   });
 
-  test('a failing task does not stop the schedule', async () => {
-    let runs = 0;
-    const scheduler = setup('* * * * *', async () => {
-      runs++;
-      throw new Error('boom');
-    });
-    scheduler.tick(at('2026-12-13T04:30:05'));
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    scheduler.tick(at('2026-12-13T04:31:05'));
-    scheduler.stop();
-    expect(runs).toBe(2);
+  test('with several minutes a server is selected once if any of them matches', () => {
+    const minutes = [
+      at('2026-12-13T04:00:00'),
+      at('2026-12-13T04:01:00'),
+      at('2026-12-13T04:30:00'),
+    ];
+    expect(selectDue(servers, minutes).map((server) => server.name)).toEqual(['daily', 'hourly']);
+    expect(selectDue([{ name: 'b', schedule: '1 4 * * *' }], minutes)).toHaveLength(1);
   });
 });

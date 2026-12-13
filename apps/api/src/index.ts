@@ -1,10 +1,12 @@
 import { Elysia } from 'elysia';
 import { cors } from '@elysiajs/cors';
 import { openapi } from '@elysiajs/openapi';
+import { automation } from './modules/automation';
+import { readAutomationDefaults } from './modules/automation/config';
+import { autoStopMonitor } from './modules/automation/service';
 import { backups } from './modules/backups';
-import { readBackupConfig, readBackupSchedule } from './modules/backups/config';
+import { readBackupConfig } from './modules/backups/config';
 import { BackupService } from './modules/backups/service';
-import { startMinuteScheduler } from './modules/backups/scheduler';
 import { container } from './modules/container';
 import { games } from './modules/games';
 import { servers } from './modules/servers';
@@ -12,6 +14,7 @@ import { settings } from './modules/settings';
 import { system } from './modules/system';
 import { health } from './modules/health';
 import { auth, getAuthStartupState } from './utils/auth';
+import { startMinuteLoop } from './utils/minute-loop';
 
 const DEFAULT_PORT = 8080;
 
@@ -33,6 +36,10 @@ export const app = new Elysia()
           {
             name: 'Backups',
             description: 'Scheduled and manual backups of the server data, and restoring them',
+          },
+          {
+            name: 'Automation',
+            description: 'Per-server backup schedule, retention and automatic stop when idle',
           },
           {
             name: 'Health',
@@ -60,6 +67,7 @@ export const app = new Elysia()
   .use(system)
   .use(container)
   .use(backups)
+  .use(automation)
   .use(settings);
 
 export const GET = app.fetch;
@@ -69,24 +77,25 @@ export const DELETE = app.fetch;
 
 const MULTIPART_OVERHEAD_BYTES = 1024 * 1024;
 
-function readBackupConfigOrExit() {
+/** The backup settings and the automation defaults; a bad environment value stops the start. */
+function readConfigOrExit() {
   try {
-    return readBackupConfig();
+    return { backup: readBackupConfig(), automation: readAutomationDefaults() };
   } catch (error) {
     console.error(`${(error as Error).message}. Refusing to start.`);
     process.exit(1);
   }
 }
 
-function startBackupSchedule(config: ReturnType<typeof readBackupConfig>) {
-  const schedule = readBackupSchedule(config);
-  if (!schedule) {
-    console.log('Scheduled backups are off (QUBE_BACKUP_SCHEDULE=off).');
-    return;
-  }
-  startMinuteScheduler(schedule, () => BackupService.createAll());
+function startAutomation({ backup, automation: defaults }: ReturnType<typeof readConfigOrExit>) {
+  startMinuteLoop('Scheduled backups', (minutes) => BackupService.createDue(minutes));
+  startMinuteLoop('Auto-stop check', () => autoStopMonitor.check());
   console.log(
-    `Backups to ${config.dir}: schedule '${config.schedule}', keeping the newest ${config.keep} per server.`
+    `Backups to ${backup.dir}: default schedule ${backup.schedule ? `'${backup.schedule}'` : 'off'}, keeping the newest ${backup.keep} per server (changeable per server).`
+  );
+  const idleMinutes = defaults.autoStop.idleMinutes;
+  console.log(
+    `Auto-stop of idle servers: ${idleMinutes === null ? 'off by default' : `default ${idleMinutes} minutes`} (changeable per server).`
   );
 }
 
@@ -100,13 +109,13 @@ function startServer() {
     console.warn('QUBE_API_TOKEN is not set: the API is unauthenticated. Do not expose it.');
   }
 
-  const backupConfig = readBackupConfigOrExit();
+  const config = readConfigOrExit();
   // Uploads for restoring a backup are the largest requests; leave room for the multipart framing.
   app.listen({
     port: Number(process.env.PORT) || DEFAULT_PORT,
-    maxRequestBodySize: backupConfig.maxUploadBytes + MULTIPART_OVERHEAD_BYTES,
+    maxRequestBodySize: config.backup.maxUploadBytes + MULTIPART_OVERHEAD_BYTES,
   });
-  startBackupSchedule(backupConfig);
+  startAutomation(config);
   console.log(`Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
   console.log(`API Docs available at http://localhost:${app.server?.port}/openapi`);
 }

@@ -5,6 +5,7 @@ import { createGzip } from 'node:zlib';
 import { status } from 'elysia';
 import { getGame } from '../../games';
 import { slugify } from '../../utils/slug';
+import { AutomationService } from '../automation/service';
 import { ContainerModel } from '../container/model';
 import { ContainerService, docker } from '../container/service';
 import { isServerLocked, withServerLock } from '../servers/locks';
@@ -12,6 +13,7 @@ import { describeError } from '../servers/service';
 import { readBackupConfig } from './config';
 import { isBackupId, toBackupTarget } from './names';
 import type { BackupKind, BackupTarget } from './names';
+import { selectDue } from './scheduler';
 import { InvalidArchive, checkArchive, isGzip, planRestore, repackArchive } from './restore';
 import type { RestorePlan } from './restore';
 import {
@@ -67,23 +69,22 @@ export class BackupService {
     return this.backUp(await this.targetOf(containerId));
   }
 
-  /** Backs up every server that has data, one after the other; a failing server does not stop the rest. */
-  static async createAll(): Promise<void> {
-    const containers = await docker.listContainers({
-      all: true,
-      filters: { label: ['qube.server'] },
-    });
-    const seenKeys = new Set<string>();
-    for (const container of containers) {
-      const target = toBackupTarget({
-        id: container.Id,
-        containerName: container.Names[0] ?? container.Id,
-        labels: container.Labels,
-        running: container.State === 'running',
-      });
-      // A server that is being replaced by a settings change exists twice for a moment.
-      if (!target || seenKeys.has(target.key)) continue;
-      seenKeys.add(target.key);
+  /**
+   * Backs up the servers whose own schedule matches one of the minutes, each at most once, one
+   * after the other; a failing server does not stop the rest.
+   */
+  static async createDue(minutes: Date[]): Promise<void> {
+    const targets = await this.listTargets();
+    const scheduled = [];
+    for (const target of targets) {
+      try {
+        const { schedule } = (await AutomationService.effective(target.key)).backup;
+        scheduled.push({ target, schedule });
+      } catch (error) {
+        console.error(`Schedule of '${target.name}' cannot be read: ${describeError(error)}`);
+      }
+    }
+    for (const { target } of selectDue(scheduled, minutes)) {
       if (isServerLocked(target.key)) {
         console.warn(`Backup of '${target.name}' skipped: another operation is running on it.`);
         continue;
@@ -96,9 +97,29 @@ export class BackupService {
     }
   }
 
+  /** Every server that has data, once (a settings change leaves two containers for a moment). */
+  private static async listTargets(): Promise<BackupTarget[]> {
+    const containers = await docker.listContainers({
+      all: true,
+      filters: { label: ['qube.server'] },
+    });
+    const targets = new Map<string, BackupTarget>();
+    for (const container of containers) {
+      const target = toBackupTarget({
+        id: container.Id,
+        containerName: container.Names[0] ?? container.Id,
+        labels: container.Labels,
+        running: container.State === 'running',
+      });
+      if (target && !targets.has(target.key)) targets.set(target.key, target);
+    }
+    return [...targets.values()];
+  }
+
   private static backUp(target: BackupTarget): Promise<BackupEntry> {
     return withServerLock(target.key, async () => {
-      const { dir, keep } = readBackupConfig();
+      const { dir } = readBackupConfig();
+      const { keep } = (await AutomationService.effective(target.key)).backup;
       const hooks = target.running ? getGame(target.game)?.backup : undefined;
 
       await this.runConsoleCommands(target, hooks?.before);
