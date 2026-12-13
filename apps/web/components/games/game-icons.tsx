@@ -3,6 +3,7 @@ import {
   IconCube,
   IconDeviceGamepad,
   IconDeviceGamepad2,
+  IconEngine,
   IconPencil,
   IconPick,
   IconSword,
@@ -18,6 +19,7 @@ const GAME_ICONS: Record<string, Icon> = {
   valheim: IconSword,
   terraria: IconPick,
   factorio: IconBuildingFactory2,
+  satisfactory: IconEngine,
 };
 
 export const getGameIcon = (gameId: string): Icon => GAME_ICONS[gameId] ?? IconDeviceGamepad2;

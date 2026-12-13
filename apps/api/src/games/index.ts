@@ -1,6 +1,7 @@
 import { factorio } from './factorio';
 import { minecraftBedrock } from './minecraft-bedrock';
 import { minecraftJava } from './minecraft-java';
+import { satisfactory } from './satisfactory';
 import { scribblers } from './scribblers';
 import { terraria } from './terraria';
 import type { AnyGame } from './types';
@@ -14,6 +15,7 @@ export const GAMES: AnyGame[] = [
   valheim,
   terraria,
   factorio,
+  satisfactory,
 ];
 
 export function getGame(id: string): AnyGame | undefined {

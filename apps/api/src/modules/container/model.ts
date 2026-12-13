@@ -14,6 +14,7 @@ export namespace ContainerModel {
         t.Literal('qube.server.datadir'),
         t.Literal('qube.server.options'),
         t.Literal('qube.server.secrets'),
+        t.Literal('qube.server.ports'),
         t.Literal('qube.port.test'),
       ]),
       t.String()
@@ -22,7 +23,7 @@ export namespace ContainerModel {
   export type qubeLabels = typeof qubeLabels.static;
 
   /** Labels that are internal bookkeeping and not shown in the container info. */
-  export const hiddenLabels = ['qube.server.options', 'qube.server.secrets'];
+  export const hiddenLabels = ['qube.server.options', 'qube.server.secrets', 'qube.server.ports'];
 
   export const secretEnvVars = ['CF_API_KEY', 'UID', 'GID', 'EULA'];
   export const secretEnvSuffixes = ['_KEY', '_TOKEN', '_SECRET', '_PASSWORD', '_PASS'];

@@ -9,10 +9,15 @@ import {
 } from './options';
 import { parseFactorioPlayers } from './factorio';
 import { parseMinecraftPlayers } from './minecraft-java';
-import { planPortSpecs } from './ports';
+import { planPortSpecs, protocolsOf } from './ports';
 import type { AnyGame, GameContext } from './types';
 
-const ctx: GameContext = { name: 'Test Server', slug: 'test-server', domain: null, hostPorts: {} };
+const ctx: GameContext = {
+  name: 'Test Server',
+  slug: 'test-server',
+  domain: null,
+  hostPorts: { game: 7777, messaging: 8888 },
+};
 const game = (id: string): AnyGame => getGame(id)!;
 const parse = (id: string, options: Record<string, unknown> = {}, name = 'Test Server') =>
   parseGameOptions(game(id), options, { name });
@@ -29,7 +34,7 @@ function badRequest(run: () => unknown): string {
 }
 
 describe('registry', () => {
-  test('contains the six games with unique ids', () => {
+  test('contains the seven games with unique ids', () => {
     const ids = GAMES.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual(
@@ -37,6 +42,7 @@ describe('registry', () => {
         'factorio',
         'minecraft-bedrock',
         'minecraft-java',
+        'satisfactory',
         'scribblers',
         'terraria',
         'valheim',
@@ -89,11 +95,31 @@ describe('registry', () => {
   test('ports do not overlap within a game', () => {
     for (const g of GAMES) {
       const keys = g.ports.flatMap((p) =>
-        Array.from({ length: p.count ?? 1 }, (_, i) => `${p.container + i}/${p.protocol}`)
+        protocolsOf(p).flatMap((protocol) =>
+          Array.from({ length: p.count ?? 1 }, (_, i) => `${p.container + i}/${protocol}`)
+        )
       );
       expect(new Set(keys).size).toBe(keys.length);
     }
   });
+
+  test('a port that is not published cannot be sameAsHost', () => {
+    for (const g of GAMES) {
+      for (const p of g.ports) expect(p.internal && p.sameAsHost).toBeFalsy();
+    }
+  });
+
+  test.each(GAMES.map((g) => [g.id, g] as const))(
+    '%s: a sameAsHost port reaches the image through env',
+    (_, g) => {
+      const options = parse(g.id, g.id === 'valheim' ? { serverPassword: 'hunter22' } : {});
+      const hostPorts = Object.fromEntries(
+        g.ports.filter((p) => p.sameAsHost).map((p, i) => [p.name, 40000 + 10 * i])
+      );
+      const env = Object.values(g.env(options, { ...ctx, hostPorts }));
+      for (const port of Object.values(hostPorts)) expect(env).toContain(String(port));
+    }
+  );
 });
 
 describe('secret options', () => {
@@ -199,8 +225,67 @@ describe('game definitions', () => {
 
   test('Valheim publishes a UDP range of two ports', () => {
     expect(game('valheim').ports).toEqual([
-      { name: 'game', container: 2456, protocol: 'udp', count: 2, primary: true },
+      { name: 'game', container: 2456, protocol: 'udp', count: 2, primary: true, sameAsHost: true },
     ]);
+  });
+
+  test('Valheim and Factorio listen on the host port', () => {
+    const hostPorts = { game: 2500 };
+    const valheimEnv = game('valheim').env(parse('valheim', { serverPassword: 'hunter22' }), {
+      ...ctx,
+      hostPorts,
+    });
+    expect(valheimEnv['SERVER_PORT']).toBe('2500');
+    const factorioEnv = game('factorio').env(parse('factorio'), { ...ctx, hostPorts });
+    expect(factorioEnv['PORT']).toBe('2500');
+  });
+
+  test('a game fails fast without a host port for a sameAsHost port', () => {
+    expect(() => game('factorio').env(parse('factorio'), { ...ctx, hostPorts: {} })).toThrow(
+      "no host port for 'game'"
+    );
+  });
+
+  describe('Satisfactory', () => {
+    const satisfactory = game('satisfactory');
+
+    test('publishes the game port on UDP and TCP and the messaging port on TCP, all sameAsHost', () => {
+      expect(satisfactory.ports).toEqual([
+        {
+          name: 'game',
+          container: 7777,
+          protocol: 'udp',
+          alsoProtocol: 'tcp',
+          primary: true,
+          sameAsHost: true,
+        },
+        { name: 'messaging', container: 8888, protocol: 'tcp', sameAsHost: true },
+      ]);
+    });
+
+    test('env gets the host ports and the options', () => {
+      const options = parse('satisfactory', { maxPlayers: 10, experimental: true });
+      expect(
+        satisfactory.env(options, { ...ctx, hostPorts: { game: 7790, messaging: 8890 } })
+      ).toEqual({
+        SERVERGAMEPORT: '7790',
+        SERVERMESSAGINGPORT: '8890',
+        MAXPLAYERS: '10',
+        AUTOSAVENUM: '5',
+        STEAMBETA: 'true',
+      });
+    });
+
+    test('keeps only the saves in the data volume and has lots of memory and time to stop', () => {
+      expect(satisfactory.dataPath).toBe('/config/saved');
+      expect(satisfactory.memory?.(parse('satisfactory')).limitMb).toBeGreaterThanOrEqual(8192);
+      expect(satisfactory.stopTimeoutS).toBeGreaterThanOrEqual(60);
+    });
+
+    test('has no console and no player list', () => {
+      expect(satisfactory.console).toBeUndefined();
+      expect(satisfactory.players).toBeUndefined();
+    });
   });
 
   test('Factorio keeps RCON internal', () => {

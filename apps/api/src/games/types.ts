@@ -1,16 +1,29 @@
 import type { Static, TObject } from '@sinclair/typebox';
 
+export type Protocol = 'tcp' | 'udp';
+
 export interface PortSpec {
   /** Stable name; env() reads the host port under this name (`ctx.hostPorts`). */
   name: string;
-  /** Container port; the first port of the range when `count` > 1. Also the preferred host port. */
+  /**
+   * Container port; the first port of the range when `count` > 1. Also the preferred host port.
+   * With `sameAsHost` it is only the preferred port: the container then listens on the host port.
+   */
   container: number;
-  protocol: 'tcp' | 'udp';
+  protocol: Protocol;
+  /** The same ports are published for this second protocol, too (e.g. Satisfactory 7777 UDP+TCP). */
+  alsoProtocol?: Protocol;
+  /**
+   * The container listens on the host port it gets, so the port the game announces to its clients
+   * (server browser, Steam query) is the one players connect to. The game needs it: `env()` gets
+   * the port via `ctx.hostPorts` (see requireHostPort) and has to make the image listen on it.
+   */
+  sameAsHost?: boolean;
   /** Consecutive ports (e.g. Valheim 2456-2457 = 2); the host range is chosen contiguously. */
   count?: number;
   /** The port shown in the connection address (the first one wins). */
   primary?: boolean;
-  /** Not published on the host (e.g. RCON); only exposed inside the server network. */
+  /** Not published on the host (e.g. RCON); only exposed inside the server network. Not with `sameAsHost`. */
   internal?: boolean;
 }
 

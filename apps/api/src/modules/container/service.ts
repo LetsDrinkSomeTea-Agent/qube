@@ -7,7 +7,7 @@ import { status } from 'elysia';
 import tar from 'tar-stream';
 import { Readable } from 'node:stream';
 import { getGame } from '../../games';
-import { planPortSpecs } from '../../games/ports';
+import { containerPortOf, planPortSpecs, protocolsOf } from '../../games/ports';
 import { buildAddress, getConnectionHost } from '../../utils/connection';
 import type { PortMapping } from '../../utils/connection';
 import { createLogLineDecoder, demuxDockerStream } from '../../utils/docker-stream';
@@ -21,6 +21,7 @@ import { buildBackupFileName } from '../../utils/backup';
 import { readBackupConfig } from '../backups/config';
 import { serverKeyOf } from '../backups/names';
 import { removeServerBackups } from '../backups/store';
+import { readAssignedPorts } from '../servers/spec';
 import { deleteAutomation } from '../automation/store';
 
 const DATA_VOLUME_PREFIX = 'qube-data-';
@@ -170,19 +171,24 @@ export class ContainerService {
   static readPortMappings(
     bindings: Docker.ContainerInspectInfo['HostConfig']['PortBindings'],
     game: ReturnType<typeof getGame>,
-    traefik: boolean
+    traefik: boolean,
+    labels: Record<string, string>
   ): PortMapping[] {
     const specs = game ? planPortSpecs(game, traefik) : [];
+    const assigned = readAssignedPorts(labels);
     const mappings: PortMapping[] = [];
     for (const [key, hosts] of Object.entries(bindings ?? {})) {
       const [portPart = '', protocol = 'tcp'] = key.split('/');
       const container = Number(portPart);
-      const spec = specs.find(
-        (s) =>
-          s.protocol === protocol &&
-          container >= s.container &&
-          container < s.container + (s.count ?? 1)
-      );
+      const spec = specs.find((s) => {
+        // Older servers have no label: their container ports are the declared ones.
+        const first = containerPortOf(s, assigned[s.name] ?? s.container);
+        return (
+          protocolsOf(s).some((p) => p === protocol) &&
+          container >= first &&
+          container < first + (s.count ?? 1)
+        );
+      });
       for (const host of (hosts ?? []) as { HostPort?: string }[]) {
         if (!host.HostPort) continue;
         mappings.push({
@@ -213,7 +219,12 @@ export class ContainerService {
     const traefik = labels['traefik.enable'] === 'true';
     // Only web games have a domain of their own; older port servers may still carry the label.
     const domain = game?.http ? labels['qube.server.domain'] || null : null;
-    const portMappings = this.readPortMappings(cInfo.HostConfig.PortBindings, game, traefik);
+    const portMappings = this.readPortMappings(
+      cInfo.HostConfig.PortBindings,
+      game,
+      traefik,
+      labels
+    );
     const memoryLimit = cInfo.HostConfig.Memory;
 
     const attachedNetworks: string[] = [];

@@ -103,7 +103,7 @@ export class SettingsService {
     const slug = labels['qube.server.slug'] || null;
     const domain = game.http ? labels['qube.server.domain'] || null : null;
     const hostPorts = hostPortsOf(
-      ContainerService.readPortMappings(info.HostConfig.PortBindings, game, traefik)
+      ContainerService.readPortMappings(info.HostConfig.PortBindings, game, traefik, labels)
     );
 
     // The current values of the secrets the user did not retype.

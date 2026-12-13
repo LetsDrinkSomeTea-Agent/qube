@@ -64,7 +64,17 @@ export const example = defineGame({
 
 - `ports`: one entry per port or consecutive range (`count`, e.g. Valheim 2456-2457). Host ports are
   chosen automatically; the container port is the preferred host port, otherwise the next free
-  contiguous range. `env()` can read the chosen host port via `ctx.hostPorts[name]`.
+  contiguous range. `env()` can read the chosen host port via `requireHostPort(ctx.hostPorts, name)`
+  (from `./ports`; the first port of a range).
+- `sameAsHost: true`: the container listens on the host port it gets (`container` is then only the
+  preferred port). Use it for every game that announces its own port to clients (server browser,
+  Steam query), otherwise players see the container port and cannot connect. The image has to
+  listen on that port: pass it in `env()` (Valheim `SERVER_PORT`, Factorio `PORT`, Satisfactory
+  `SERVERGAMEPORT`). Ranges stay contiguous. Qube remembers the chosen ports in the label
+  `qube.server.ports`; servers created before it keep their old container ports until they are
+  re-created via the settings (the data stays).
+- `alsoProtocol: 'tcp'`: the same port number is published for a second protocol (e.g. Satisfactory
+  7777 UDP+TCP); the allocation needs it free for both.
 - Exactly one port should be `primary: true`; it is shown in `address` as `<DOMAIN>:<port>`
   (`<QUBE_PUBLIC_HOST>:<port>` without `DOMAIN`). **Games with ports get no subdomain**: they have no
   `slug`/`domain` label, `domain` is `null`, and `subdomain` in `POST /servers` is rejected with `400`.
@@ -75,7 +85,9 @@ export const example = defineGame({
   certificate with `TRAEFIK_CERTRESOLVER`); without Traefik they automatically get a host port and
   the address `http://<host>:<port>`.
 - `dataPath` mounts a volume (`qube-data-<id>`, or a folder below `QUBE_DATA_DIR`) at that path.
-  Put everything that must survive restarts there (worlds, saves, configs).
+  Put everything that must survive restarts there (worlds, saves, configs). Backups copy this
+  folder as a whole, so a subfolder (Satisfactory: `/config/saved`) keeps huge game downloads out of
+  them; they are fetched again when the container is re-created.
 - `memory(options)` sets the hard container limit (`limitMb`). For Java include the overhead on top
   of the heap. `stopTimeoutS` gives slow savers time to write the world on stop.
 

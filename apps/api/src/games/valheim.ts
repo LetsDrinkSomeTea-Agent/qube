@@ -1,4 +1,5 @@
 import { Type as t } from '@sinclair/typebox';
+import { requireHostPort } from './ports';
 import { defineGame } from './types';
 
 const MIN_PASSWORD_LENGTH = 5;
@@ -30,8 +31,11 @@ export const valheim = defineGame({
       default: false,
     }),
   }),
-  // Game port plus query port.
-  ports: [{ name: 'game', container: 2456, protocol: 'udp', count: 2, primary: true }],
+  // Game port plus query port. The port is announced to the Steam server browser, so it must be
+  // the one on the host (sameAsHost, SERVER_PORT).
+  ports: [
+    { name: 'game', container: 2456, protocol: 'udp', count: 2, primary: true, sameAsHost: true },
+  ],
   dataPath: '/config',
   memory: () => ({ limitMb: 4096 }),
   // Saving the world on shutdown can take a while.
@@ -45,6 +49,7 @@ export const valheim = defineGame({
   },
   env: (options, ctx) => ({
     SERVER_NAME: ctx.name,
+    SERVER_PORT: String(requireHostPort(ctx.hostPorts, 'game')),
     WORLD_NAME: options.worldName,
     SERVER_PASS: options.serverPassword,
     SERVER_PUBLIC: String(options.public),

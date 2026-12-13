@@ -1,5 +1,5 @@
 import { getSecretOptionNames, omitSecretOptions } from '../../games/options';
-import { planPortSpecs } from '../../games/ports';
+import { containerPortOf, planPortSpecs, protocolsOf, requireHostPort } from '../../games/ports';
 import type { AnyGame, GameContext, PortSpec } from '../../games/types';
 import type { PortMapping } from '../../utils/connection';
 import { buildTraefikLabels } from '../../utils/traefik';
@@ -27,6 +27,20 @@ export interface SpecInput {
   hostPorts: Record<string, number>;
   /** Set to keep the identity (and so the data volume) of an existing server. */
   serverId?: string;
+}
+
+const PORTS_LABEL = 'qube.server.ports';
+
+/**
+ * The host ports a server was created with, from its labels; empty for servers created before
+ * the label existed (their container ports are the ones the game declares).
+ */
+export function readAssignedPorts(labels: Record<string, string>): Record<string, number> {
+  try {
+    return JSON.parse(labels[PORTS_LABEL] ?? '{}') as Record<string, number>;
+  } catch {
+    return {};
+  }
 }
 
 /** The first host port of each named mapping (a range counts by its lowest port). */
@@ -65,6 +79,8 @@ export function buildContainerSpec(
     'qube.server': 'true',
     'qube.server.game': game.id,
     'qube.server.name': name,
+    // Ports with `sameAsHost` have no fixed container port to recognise them by (readPortMappings).
+    [PORTS_LABEL]: JSON.stringify(hostPorts),
     ...(slug ? { 'qube.server.slug': slug } : {}),
     ...(domain ? { 'qube.server.domain': domain } : {}),
     ...buildOptionLabels(game, options),
@@ -80,15 +96,17 @@ export function buildContainerSpec(
     labels,
     env: { ...game.env(options, ctx), ...input.secrets },
     cmd: game.cmd?.(options),
-    portBindings: portSpecs.flatMap((spec) =>
-      spec.internal
-        ? []
-        : expandRange(spec).map((offset) => ({
-            host: requireHostPort(hostPorts, spec) + offset,
-            container: spec.container + offset,
-            protocol: spec.protocol,
-          }))
-    ),
+    portBindings: portSpecs.flatMap((spec) => {
+      if (spec.internal) return [];
+      const host = requireHostPort(hostPorts, spec.name);
+      return protocolsOf(spec).flatMap((protocol) =>
+        expandRange(spec).map((offset) => ({
+          host: host + offset,
+          container: containerPortOf(spec, host) + offset,
+          protocol,
+        }))
+      );
+    }),
     internalPorts: portSpecs.flatMap((spec) =>
       spec.internal
         ? expandRange(spec).map((offset) => ({
@@ -101,10 +119,4 @@ export function buildContainerSpec(
     memoryLimitMb: game.memory?.(options).limitMb,
     stopTimeoutS: game.stopTimeoutS,
   };
-}
-
-function requireHostPort(hostPorts: Record<string, number>, spec: PortSpec): number {
-  const port = hostPorts[spec.name];
-  if (port === undefined) throw new Error(`no host port for '${spec.name}'`);
-  return port;
 }

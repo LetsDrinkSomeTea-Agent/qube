@@ -5,7 +5,7 @@ Spiele-Server sind unter `<DOMAIN>:<port>` erreichbar (Port wird automatisch gew
 Web-Spiele laufen über Traefik mit HTTPS unter einer eigenen Subdomain `https://<name>.<DOMAIN>`.
 
 Unterstützt: **Minecraft Java** (Vanilla, CurseForge-Modpacks), **Minecraft Bedrock**, **Valheim**, **Terraria**,
-**Factorio**, **Scribble-rs**. Neue Spiele sind eine Datei im Code – siehe [apps/api/GAMES.md](apps/api/GAMES.md).
+**Factorio**, **Satisfactory** (braucht 8–16 GB RAM), **Scribble-rs**. Neue Spiele sind eine Datei im Code – siehe [apps/api/GAMES.md](apps/api/GAMES.md).
 Funktionen: Server anlegen, Einstellungen nachträglich ändern, starten/stoppen/neu starten, Logs, Konsole (RCON, wo das Spiel es kann),
 Dateien hochladen, Backups (zeitgesteuert, aufbewahrt, wiederherstellbar; auch als tar herunterladen), Löschen inkl. Daten,
 Speicherlimit je Server.
