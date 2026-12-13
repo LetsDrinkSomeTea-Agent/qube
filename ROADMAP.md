@@ -30,12 +30,13 @@ links:
 - [ ] Valheim/Factorio: Host-Port = Container-Port, sonst falscher Port im Serverbrowser
 
 ## Phase 3 — UI/UX (Englisch)
+- [x] Deploy mit Fortschrittsanzeige (Download, Schritte); Subdomain nur für Web-Spiele, sonst DOMAIN:Port
 - [x] Oberfläche auf Englisch, Verbindungsadresse mit Kopier-Knopf, Konsole mit Ausgabe
-- [ ] Dashboard statt Werbeseite (laufende Server, RAM, Schnellaktionen)
-- [ ] Beschriftete Aktionen, Löschen in der Liste nur mit Bestätigung
-- [ ] Deploy-Formular: freier RAM des Hosts sichtbar (Port ist schon automatisch)
-- [ ] Live-Konsole (Logs + Befehle zusammen), Spielerliste, CPU/RAM je Server (Speicherlimit gibt es schon)
-- [ ] Einstellungen nachträglich ändern (Container neu, Volume bleibt), geplante Backups + Wiederherstellen
+- [x] Dashboard statt Werbeseite (laufende Server, RAM, Schnellaktionen)
+- [x] Beschriftete Aktionen, Löschen in der Liste nur mit Bestätigung
+- [x] Deploy-Formular: freier RAM des Hosts sichtbar (Port ist schon automatisch)
+- [x] Live-Konsole (Logs + Befehle zusammen), Spielerliste, CPU/RAM je Server (Speicherlimit gibt es schon)
+- [~] Einstellungen nachträglich ändern (Container neu, Volume bleibt), geplante Backups + Wiederherstellen
 
 ## Später
 - [ ] DNS-Automatik: qube legt SRV-Records an (Minecraft ohne Port), Provider-Schnittstelle, Hetzner zuerst
