@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { AutoRefresh } from '@/components/core/auto-refresh';
 import { DeployingJobs } from '@/components/deploy/deploying-jobs';
-import { ServerCard } from '@/components/dashboard/server-card';
+import { ServerCard } from '@/components/container/server-card';
 import { SystemCard } from '@/components/dashboard/system-card';
 import Navbar from '@/components/navigation/navbar';
 import { Button } from '@/components/ui/button';
@@ -40,10 +40,10 @@ export default async function Page() {
     <main className="relative flex min-h-screen flex-col">
       <Navbar />
       <AutoRefresh intervalMs={REFRESH_INTERVAL_MS} />
-      <div className="flex-1 container mx-auto flex flex-col gap-6 px-4 py-8">
+      <div className="flex-1 container mx-auto flex flex-col gap-4 px-4 py-4 md:gap-6 md:py-8">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <Button asChild>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Dashboard</h1>
+          <Button size="lg" asChild>
             <Link href="/browse">
               <IconPlus /> Deploy a server
             </Link>
@@ -58,9 +58,9 @@ export default async function Page() {
 
         <DeployingJobs jobs={visibleJobs(jobs ?? [])} />
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <SystemCard system={system} />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:col-span-2">
+        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
+          <SystemCard system={system} className="max-lg:order-last" />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:col-span-2">
             {containers?.map((container) => (
               <ServerCard
                 key={container.id}

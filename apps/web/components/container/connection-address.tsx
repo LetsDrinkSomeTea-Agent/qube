@@ -26,20 +26,26 @@ export function ConnectionAddress({ address, className }: ConnectionAddressProps
   };
 
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex max-w-full items-center gap-1">
       {WEB_ADDRESS.test(address) ? (
         <a
           href={address}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn('font-mono text-blue-500 hover:underline', className)}
+          className={cn('min-w-0 break-all font-mono text-blue-500 hover:underline', className)}
         >
           {address}
         </a>
       ) : (
-        <span className={cn('font-mono', className)}>{address}</span>
+        <span className={cn('min-w-0 break-all font-mono', className)}>{address}</span>
       )}
-      <Button variant="ghost" size="icon-sm" onClick={copy} aria-label="Copy address">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="max-md:size-10"
+        onClick={copy}
+        aria-label="Copy address"
+      >
         <IconCopy />
       </Button>
     </span>

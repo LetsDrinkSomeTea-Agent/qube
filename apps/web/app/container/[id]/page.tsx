@@ -22,7 +22,7 @@ export default async function Page({ params }: PageProps) {
   return (
     <main className="relative flex min-h-screen flex-col">
       <Navbar />
-      <div className="flex-1 container mx-auto px-4 py-8">
+      <div className="flex-1 container mx-auto px-4 py-4 md:py-8">
         {error && (
           <div className="bg-destructive/15 text-destructive p-4 rounded-md">
             Error loading container: <pre>{error}</pre>

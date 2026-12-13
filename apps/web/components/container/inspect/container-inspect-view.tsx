@@ -5,15 +5,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { BackupPolicy } from '@/lib/backups';
 import { cn } from '@/lib/utils';
-import { formatDateTime } from '@/lib/format';
 import { ConnectionAddress } from '@/components/container/connection-address';
+import { StatusBadge } from '@/components/container/status-badge';
+import { GameIcon } from '@/components/games/game-icons';
 import type { ContainerInfo } from '@/types/container';
+import { AutomationSummaryCard } from '@/components/container/automation/automation-summary-card';
 import { BackupsCard } from './backups-card';
 import { ContainerActionsBar } from './container-actions-bar';
+import { DetailsSection } from './details-section';
 import { PlayersCard } from './players-card';
 import { ResourcesCard } from './resources-card';
 import { ServerConsole } from './server-console';
-import { IconBox, IconClock, IconNetwork, IconServer, IconActivity } from '@tabler/icons-react';
 
 /** Beispielbefehl nur für Minecraft Java; andere Spiele bekommen den neutralen Platzhalter. */
 const COMMAND_EXAMPLES: Record<string, string> = { 'minecraft-java': 'e.g. list' };
@@ -26,26 +28,6 @@ interface ContainerInspectViewProps {
   backupPolicy?: BackupPolicy;
 }
 
-function InfoCard({
-  title,
-  icon,
-  children,
-}: {
-  title: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <span className="text-muted-foreground [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
-}
-
 export function ContainerInspectView({
   container,
   basePath,
@@ -56,97 +38,55 @@ export function ContainerInspectView({
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      {/* Header Section */}
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h2 className="text-3xl font-bold tracking-tight">{container.name}</h2>
-            <p className="text-muted-foreground flex items-center gap-2 mt-1">
-              <IconBox className="w-4 h-4" />
-              {container.containerName}
-              <span className="text-xs bg-muted px-2 py-0.5 rounded-full font-mono text-muted-foreground">
-                {container.id.substring(0, 12)}
-              </span>
-            </p>
+      <header className="flex flex-col gap-3">
+        <div className="flex items-start gap-3">
+          <GameIcon gameId={container.game} className="mt-1 size-9 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-bold tracking-tight wrap-break-word md:text-3xl">
+              {container.name}
+            </h1>
+            <p className="text-sm text-muted-foreground">{container.gameName}</p>
           </div>
-          <Badge
-            variant={isRunning ? 'default' : 'secondary'}
-            className={isRunning ? 'bg-green-600 hover:bg-green-700' : ''}
-          >
-            <IconActivity className="w-3 h-3 mr-1" />
-            {container.status}
-          </Badge>
+          <StatusBadge status={container.status} />
         </div>
+        {container.address && <ConnectionAddress address={container.address} className="text-sm" />}
         <ContainerActionsBar container={container} isRunning={isRunning} basePath={basePath} />
-      </div>
+      </header>
 
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList
-          className={cn(
-            'grid w-full',
-            hasData ? 'grid-cols-5 lg:w-[600px]' : 'grid-cols-4 lg:w-[480px]'
-          )}
-        >
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="console">Console</TabsTrigger>
-          {hasData && <TabsTrigger value="backups">Backups</TabsTrigger>}
-          <TabsTrigger value="environment">Environment</TabsTrigger>
-          <TabsTrigger value="network">Network</TabsTrigger>
-        </TabsList>
+        {/* Auf dem Handy scrollt die Leiste waagerecht (ohne Balken), ab md füllt sie die Breite. */}
+        <div className="-mx-4 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:overflow-visible md:px-0">
+          <TabsList
+            className={cn(
+              'w-max min-w-full max-md:group-data-horizontal/tabs:h-11 md:grid md:w-full',
+              hasData ? 'md:grid-cols-5 lg:w-[600px]' : 'md:grid-cols-4 lg:w-[480px]'
+            )}
+          >
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="console">Console</TabsTrigger>
+            {hasData && <TabsTrigger value="backups">Backups</TabsTrigger>}
+            <TabsTrigger value="environment">Environment</TabsTrigger>
+            <TabsTrigger value="network">Network</TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* Overview Tab */}
-        <TabsContent value="overview" className="space-y-4 mt-4">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <InfoCard title="Image" icon={<IconServer />}>
-              <div className="text-sm font-bold truncate" title={container.image}>
-                {container.image}
-              </div>
-            </InfoCard>
-            <InfoCard title="Address" icon={<IconNetwork />}>
-              <ConnectionAddress address={container.address} className="text-sm" />
-            </InfoCard>
-            <InfoCard title="Created" icon={<IconClock />}>
-              <div className="text-sm font-mono text-muted-foreground">
-                {formatDateTime(container.createdAt)}
-              </div>
-            </InfoCard>
-            <InfoCard title="Started" icon={<IconClock />}>
-              <div className="text-sm font-mono text-muted-foreground">
-                {formatDateTime(container.startedAt)}
-              </div>
-            </InfoCard>
-          </div>
+        <TabsContent value="overview" className="mt-4 flex flex-col gap-4">
           <div className="grid gap-4 md:grid-cols-2">
             <ResourcesCard containerId={container.id} isRunning={isRunning} />
             {container.hasPlayers && (
               <PlayersCard containerId={container.id} isRunning={isRunning} />
             )}
           </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Labels</CardTitle>
-              <CardDescription>Docker labels attached to this container.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {Object.entries(container.labels).map(
-                  ([key, value]) =>
-                    value && (
-                      <div
-                        key={key}
-                        className="flex flex-col space-y-1 p-2 border rounded-md bg-muted/30"
-                      >
-                        <span className="text-xs font-semibold text-muted-foreground">{key}</span>
-                        <span className="text-sm font-mono break-all">{value}</span>
-                      </div>
-                    )
-                )}
-                {Object.keys(container.labels).length === 0 && (
-                  <div className="text-muted-foreground text-sm">No labels found.</div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+          {/* Nichts zu automatisieren: ohne Daten keine Backups, ohne Spielerliste kein Auto-Stop */}
+          {(hasData || container.hasPlayers) && (
+            <AutomationSummaryCard
+              containerId={container.id}
+              isRunning={isRunning}
+              hasData={hasData}
+            />
+          )}
+          <DetailsSection container={container} />
         </TabsContent>
 
         {/* Console Tab: der Inhalt wird erst beim Öffnen des Tabs eingehängt, der Stream startet dann */}
@@ -175,7 +115,7 @@ export function ContainerInspectView({
 
         {/* Environment Tab */}
         <TabsContent value="environment" className="mt-4">
-          <Card>
+          <Card size="sm">
             <CardHeader>
               <CardTitle>Environment Variables</CardTitle>
               <CardDescription>Configuration injected into the container.</CardDescription>
@@ -185,11 +125,13 @@ export function ContainerInspectView({
                 {Object.entries(container.environment).map(([key, value]) => (
                   <div
                     key={key}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between p-2 border-b last:border-0 hover:bg-muted/50 transition-colors"
+                    className="flex flex-col gap-1 sm:flex-row sm:items-center justify-between p-2 border-b last:border-0 hover:bg-muted/50 transition-colors"
                   >
-                    <span className="font-mono text-sm font-semibold text-primary">{key}</span>
+                    <span className="font-mono text-sm font-semibold text-primary break-all">
+                      {key}
+                    </span>
                     <code
-                      className="text-xs bg-muted px-2 py-1 rounded text-muted-foreground max-w-full sm:max-w-[60%] truncate"
+                      className="text-xs bg-muted px-2 py-1 rounded text-muted-foreground max-w-full break-all sm:max-w-[60%] sm:truncate"
                       title={value}
                     >
                       {value}
@@ -204,7 +146,7 @@ export function ContainerInspectView({
         {/* Network Tab */}
         <TabsContent value="network" className="mt-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <Card>
+            <Card size="sm">
               <CardHeader>
                 <CardTitle>Open Ports</CardTitle>
               </CardHeader>
@@ -223,14 +165,14 @@ export function ContainerInspectView({
               </CardContent>
             </Card>
 
-            <Card>
+            <Card size="sm">
               <CardHeader>
                 <CardTitle>Attached Networks</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="list-disc list-inside space-y-1">
                   {container.attachedNetworks.map((net) => (
-                    <li key={net} className="text-sm font-mono">
+                    <li key={net} className="text-sm font-mono break-all">
                       {net}
                     </li>
                   ))}

@@ -5,6 +5,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
@@ -12,7 +13,7 @@ import { deleteContainer, restartContainer, startContainer, stopContainer } from
 import { backupPath } from '@/lib/api-routes';
 import type { ContainerInfo } from '@/types/container';
 import {
-  IconChevronDown,
+  IconDots,
   IconDownload,
   IconPlayerPlayFilled,
   IconPlayerStopFilled,
@@ -33,6 +34,10 @@ interface ContainerActionsBarProps {
   basePath: string;
 }
 
+/**
+ * Ein Hauptknopf (Start bzw. Stop) und ein „⋯“-Menü. Ab md stehen Restart und Settings zusätzlich
+ * als Knöpfe daneben (im Menü nur auf dem Handy); Force stop, Backup und Delete bleiben im Menü.
+ */
 export function ContainerActionsBar({ container, isRunning, basePath }: ContainerActionsBarProps) {
   const router = useRouter();
   const { pending, run } = useContainerAction();
@@ -48,78 +53,92 @@ export function ContainerActionsBar({ container, isRunning, basePath }: Containe
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {isRunning ? (
-        <>
-          <Button
-            variant="outline"
-            disabled={pending}
-            onClick={() => run(() => stopContainer(container.id))}
-          >
-            {pending ? <Spinner /> : <IconPlayerStopFilled />} Stop
-          </Button>
-          <Button
-            variant="outline"
-            disabled={pending}
-            onClick={() => run(() => restartContainer(container.id))}
-          >
-            <IconReload /> Restart
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={pending}
-                aria-label="More stop options"
-              >
-                <IconChevronDown />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => run(() => stopContainer(container.id, true))}
-              >
-                <IconPlayerStopFilled /> Force stop
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </>
-      ) : (
+    <div className="flex items-center gap-2">
+      <Button
+        size="lg"
+        variant="outline"
+        className="max-sm:flex-1"
+        disabled={pending}
+        onClick={() =>
+          run(() => (isRunning ? stopContainer(container.id) : startContainer(container.id)))
+        }
+      >
+        {pending ? <Spinner /> : isRunning ? <IconPlayerStopFilled /> : <IconPlayerPlayFilled />}
+        {isRunning ? 'Stop' : 'Start'}
+      </Button>
+
+      {isRunning && (
         <Button
+          size="lg"
           variant="outline"
+          className="max-md:hidden"
           disabled={pending}
-          onClick={() => run(() => startContainer(container.id))}
+          onClick={() => run(() => restartContainer(container.id))}
         >
-          {pending ? <Spinner /> : <IconPlayerPlayFilled />} Start
+          <IconReload /> Restart
         </Button>
       )}
 
       {container.editable && (
-        <Button variant="outline" asChild>
+        <Button size="lg" variant="outline" className="max-md:hidden" asChild>
           <Link href={`/container/${container.id}/settings`}>
             <IconSettings /> Settings
           </Link>
         </Button>
       )}
 
-      {hasBackup && (
-        <Button variant="outline" asChild>
-          <a href={backupPath(basePath, container.id)} download>
-            <IconDownload /> Download backup
-          </a>
-        </Button>
-      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon-lg" disabled={pending} aria-label="More actions">
+            <IconDots />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="w-auto min-w-48 max-md:[&_[data-slot=dropdown-menu-item]]:py-2.5"
+        >
+          {isRunning && (
+            <DropdownMenuItem
+              className="md:hidden"
+              onSelect={() => run(() => restartContainer(container.id))}
+            >
+              <IconReload /> Restart
+            </DropdownMenuItem>
+          )}
+          {isRunning && (
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => run(() => stopContainer(container.id, true))}
+            >
+              <IconPlayerStopFilled /> Force stop
+            </DropdownMenuItem>
+          )}
+          {container.editable && (
+            <DropdownMenuItem asChild className="md:hidden">
+              <Link href={`/container/${container.id}/settings`}>
+                <IconSettings /> Settings
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {hasBackup && (
+            <DropdownMenuItem asChild>
+              <a href={backupPath(basePath, container.id)} download>
+                <IconDownload /> Download backup
+              </a>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={isRunning}
+            onSelect={() => setDeleteOpen(true)}
+          >
+            <IconTrash /> Delete…
+            {isRunning && <span className="ml-auto text-xs opacity-70">Stop first</span>}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
-      <Button
-        variant="outline"
-        disabled={isRunning || pending}
-        title={isRunning ? 'Stop the server first' : undefined}
-        onClick={() => setDeleteOpen(true)}
-      >
-        <IconTrash className="text-red-500" /> Delete
-      </Button>
       <DeleteContainerDialog
         containerName={container.name}
         open={deleteOpen}

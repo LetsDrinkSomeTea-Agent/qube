@@ -8,7 +8,7 @@ import type { ContainerStats } from '@/types/monitoring';
 import { useMemo } from 'react';
 import { DataTable } from './data-table';
 import columnDefinitions, { type ContainerRow } from './columns';
-import { Card, CardContent, CardTitle } from '../ui/card';
+import { ServerCard } from './server-card';
 
 const REFRESH_INTERVAL_MS = 5000;
 
@@ -27,13 +27,25 @@ export function ContainerList({ containers, stats, jobs }: ContainerListProps) {
   );
 
   return (
-    <Card>
+    <section className="flex flex-col gap-4">
       <AutoRefresh intervalMs={REFRESH_INTERVAL_MS} />
-      <CardTitle className="pl-4 pb-2 border-b">Servers</CardTitle>
-      <CardContent className="flex flex-col gap-4">
-        <DeployingJobs jobs={jobs} />
+      <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Servers</h1>
+      <DeployingJobs jobs={jobs} />
+
+      <div className="flex flex-col gap-3 md:hidden">
+        {containers.map((container) => (
+          <ServerCard key={container.id} container={container} stats={stats[container.id]} />
+        ))}
+        {containers.length === 0 && (
+          <p className="text-muted-foreground">
+            No servers yet. Deploy your first one to get started.
+          </p>
+        )}
+      </div>
+
+      <div className="hidden md:block">
         <DataTable data={rows} columns={columnDefinitions} />
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

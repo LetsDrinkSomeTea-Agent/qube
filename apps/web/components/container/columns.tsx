@@ -19,9 +19,9 @@ import {
 import { Button } from '../ui/button';
 import Link from 'next/link';
 import { deleteContainer, restartContainer, startContainer, stopContainer } from '@/lib/api';
-import { Badge } from '../ui/badge';
 import { formatDateTime, formatMbUsage } from '@/lib/format';
 import { ConnectionAddress } from './connection-address';
+import { StatusBadge } from './status-badge';
 import { DeleteContainerDialog } from './inspect/delete-container-dialog';
 import { useContainerAction } from './use-container-action';
 import { useState } from 'react';
@@ -134,15 +134,7 @@ const columnDefinitions: ColumnDef<ContainerRow>[] = [
   {
     accessorKey: 'status',
     header: 'Status',
-    cell: ({ getValue }) => (
-      <div>
-        {getValue() === 'running' ? (
-          <Badge className="bg-green-500">Running</Badge>
-        ) : (
-          <Badge className="bg-red-500">Stopped</Badge>
-        )}
-      </div>
-    ),
+    cell: ({ getValue }) => <StatusBadge status={getValue() as string} />,
   },
   {
     accessorKey: 'createdAt',

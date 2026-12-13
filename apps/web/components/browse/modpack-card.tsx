@@ -1,5 +1,5 @@
 import { Modpack } from '@/types/modpack.d';
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { IconDownload, IconThumbUp } from '@tabler/icons-react';
@@ -10,35 +10,36 @@ interface ModpackCardProps {
   modpack: Modpack;
 }
 
+/** Kompakt: auf dem Handy quadratisches Vorschaubild oben links neben dem Text, ab sm breites Bild oben; ohne Bild entfällt der Platz. */
 export function ModpackCard({ modpack }: ModpackCardProps) {
+  const thumbnailUrl = modpack.logo?.thumbnailUrl;
+
   return (
-    <Card className="flex flex-col h-full overflow-hidden hover:shadow-lg transition-shadow">
-      <div className="relative w-full aspect-video sm:aspect-[2/1] md:aspect-video lg:aspect-[3/2] overflow-hidden bg-muted">
-        {modpack.logo?.thumbnailUrl ? (
+    <Card
+      size="sm"
+      className="h-full flex-row gap-0 overflow-hidden py-0 transition-shadow hover:shadow-lg sm:flex-col"
+    >
+      {thumbnailUrl && (
+        <div className="relative m-4 mr-0 size-20 shrink-0 self-start overflow-hidden rounded-md bg-muted sm:m-0 sm:aspect-[3/2] sm:h-auto sm:w-full sm:rounded-none">
           <Image
-            src={modpack.logo.thumbnailUrl}
+            src={thumbnailUrl}
             alt={modpack.name}
             fill
+            sizes="(min-width: 640px) 20vw, 80px"
             className="object-cover transition-transform hover:scale-105"
           />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-            No Image
-          </div>
-        )}
-      </div>
-      <CardHeader className="p-4 pb-2">
-        <div className="flex justify-between items-start gap-2">
-          <div>
-            <h3 className="font-bold text-lg line-clamp-1">{modpack.name}</h3>
-            <p className="text-sm text-muted-foreground line-clamp-1">
-              by {modpack.authors.map((a) => a.name).join(', ')}
-            </p>
-          </div>
         </div>
-      </CardHeader>
-      <CardContent className="p-4 pt-0 flex-1">
-        <p className="text-sm text-muted-foreground line-clamp-3 mb-4">{modpack.summary}</p>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
+        <div>
+          <h3 className="line-clamp-1 font-bold sm:text-lg">{modpack.name}</h3>
+          <p className="line-clamp-1 text-sm text-muted-foreground">
+            by {modpack.authors.map((a) => a.name).join(', ')}
+          </p>
+        </div>
+        <p className="line-clamp-2 text-sm text-muted-foreground sm:line-clamp-3">
+          {modpack.summary}
+        </p>
         <div className="flex flex-wrap gap-2">
           {modpack.categories.slice(0, 3).map((category) => (
             <Badge key={category.id} variant="secondary" className="text-xs">
@@ -46,22 +47,22 @@ export function ModpackCard({ modpack }: ModpackCardProps) {
             </Badge>
           ))}
         </div>
-      </CardContent>
-      <CardFooter className="p-4 border-t bg-muted/20 flex items-center justify-between">
-        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <IconDownload className="h-4 w-4" />
-            <span>{(modpack.downloadCount / 1000).toFixed(1)}k</span>
+        <div className="mt-auto flex items-center justify-between gap-3 pt-1">
+          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+            <div className="flex items-center gap-1">
+              <IconDownload className="size-4" />
+              <span>{(modpack.downloadCount / 1000).toFixed(1)}k</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <IconThumbUp className="size-4" />
+              <span>{modpack.thumbsUpCount}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            <IconThumbUp className="h-4 w-4" />
-            <span>{modpack.thumbsUpCount}</span>
-          </div>
+          <Button size="lg" asChild>
+            <Link href={`/browse/${modpack.id}`}>Details</Link>
+          </Button>
         </div>
-        <Button size="sm" asChild>
-          <Link href={`/browse/${modpack.id}`}>Details</Link>
-        </Button>
-      </CardFooter>
+      </div>
     </Card>
   );
 }

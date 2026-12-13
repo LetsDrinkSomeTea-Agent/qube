@@ -108,3 +108,17 @@ export const deleteBackup = async (id: string, backupId: string) =>
 
 export const restoreBackup = async (id: string, backupId: string) =>
   call(() => api.container({ id }).restore.post({ backupId }));
+
+export const getAutomation = async (id: string) =>
+  call(() => api.container({ id }).automation.get());
+
+export type UpdateAutomationRequest = Parameters<
+  ReturnType<typeof api.container>['automation']['put']
+>[0];
+
+export const updateAutomation = async (id: string, requestBody: UpdateAutomationRequest) =>
+  call(() => api.container({ id }).automation.put(requestBody));
+
+/** Zurück zu den Standardwerten (löscht die Einstellungen des Servers). */
+export const resetAutomation = async (id: string) =>
+  call(() => api.container({ id }).automation.delete());

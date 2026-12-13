@@ -84,7 +84,7 @@ export function ServerConsole({
   };
 
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="text-sm font-medium">Console</CardTitle>
         <IconTerminal className="h-4 w-4 text-muted-foreground" />

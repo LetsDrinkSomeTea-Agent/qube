@@ -2,7 +2,6 @@ import { ConnectionAddress } from '@/components/container/connection-address';
 import { MemoryUsage } from '@/components/container/memory-usage';
 import { PlayersSummary } from '@/components/container/players-summary';
 import { GameIcon } from '@/components/games/game-icons';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatPercent } from '@/lib/format';
 import type { PlayerStatus } from '@/lib/players';
@@ -10,6 +9,7 @@ import type { ContainerInfo } from '@/types/container';
 import type { ContainerStats } from '@/types/monitoring';
 import Link from 'next/link';
 import { QuickActions } from './quick-actions';
+import { StatusBadge } from './status-badge';
 
 interface ServerCardProps {
   container: ContainerInfo;
@@ -26,32 +26,37 @@ function Metric({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+/**
+ * Server als Karte (Dashboard, Serverliste auf dem Handy). Die ganze Karte führt zur Detailseite;
+ * Adresse und Start/Stop liegen darüber (relative z-10) und bleiben einzeln bedienbar.
+ */
 export function ServerCard({ container, stats, players }: ServerCardProps) {
   const isRunning = container.status === 'running';
 
   return (
-    <Card>
+    <Card size="sm" className="relative transition-colors has-[a:hover]:bg-muted/30">
       <CardHeader className="flex flex-row items-center gap-3">
         <GameIcon gameId={container.game} className="size-8 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
           <CardTitle className="truncate">
-            <Link href={`/container/${container.id}`} className="hover:underline">
+            <Link
+              href={`/container/${container.id}`}
+              className="hover:underline after:absolute after:inset-0 after:content-['']"
+            >
               {container.name}
             </Link>
           </CardTitle>
           <p className="truncate text-sm text-muted-foreground">{container.gameName}</p>
         </div>
-        {isRunning ? (
-          <Badge className="bg-green-500">Running</Badge>
-        ) : (
-          <Badge className="bg-red-500">Stopped</Badge>
-        )}
+        <StatusBadge status={container.status} />
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <ConnectionAddress address={container.address} />
+      <CardContent className="flex flex-col gap-3">
+        <div className="relative z-10 min-w-0">
+          <ConnectionAddress address={container.address} className="text-sm" />
+        </div>
 
         {isRunning && (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <Metric label="RAM">
               {stats ? <MemoryUsage stats={stats} /> : <span className="text-sm">…</span>}
             </Metric>
@@ -70,14 +75,8 @@ export function ServerCard({ container, stats, players }: ServerCardProps) {
           </div>
         )}
 
-        <div className="flex gap-2">
+        <div className="relative z-10 flex">
           <QuickActions containerId={container.id} isRunning={isRunning} />
-          <Link
-            href={`/container/${container.id}`}
-            className="inline-flex items-center rounded-md px-3 text-sm text-muted-foreground hover:text-foreground"
-          >
-            Details
-          </Link>
         </div>
       </CardContent>
     </Card>

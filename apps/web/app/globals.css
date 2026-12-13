@@ -125,6 +125,15 @@
   }
 }
 
+/* Platz für die feste Navigationsleiste unten (nur Handy, nur wenn sie gerendert wird). */
+@layer base {
+  @media (width < 48rem) {
+    body:has([data-bottom-nav]) main {
+      padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+    }
+  }
+}
+
 @layer utilities {
   /* Hide scrollbar for Chrome, Safari and Opera */
   .scrollbar-hide::-webkit-scrollbar {

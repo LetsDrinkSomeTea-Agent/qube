@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono, Raleway } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/core/theme-provider';
@@ -21,6 +21,12 @@ export const metadata: Metadata = {
   description: 'Quick Unified Block Engine, game servers made easy',
 };
 
+/** viewport-fit=cover macht env(safe-area-inset-*) für die untere Leiste nutzbar. */
+export const viewport: Viewport = { viewportFit: 'cover' };
+
+/** Mobile Toasts über der unteren Navigationsleiste. */
+const TOAST_MOBILE_OFFSET = { bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -31,7 +37,7 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
-          <Toaster />
+          <Toaster mobileOffset={TOAST_MOBILE_OFFSET} />
         </ThemeProvider>
       </body>
     </html>

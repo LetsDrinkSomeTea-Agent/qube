@@ -1,7 +1,8 @@
+import { AutomationForm } from '@/components/container/automation/automation-form';
 import { DeployForm } from '@/components/deploy/deploy-form';
 import Navbar from '@/components/navigation/navbar';
 import { Button } from '@/components/ui/button';
-import { getContainer, getContainerOptions, listGames } from '@/lib/api';
+import { getAutomation, getContainer, getContainerOptions, listGames } from '@/lib/api';
 import { getBasePath } from '@/lib/config';
 import { IconArrowLeft } from '@tabler/icons-react';
 import Link from 'next/link';
@@ -14,19 +15,21 @@ interface PageProps {
 export default async function Page({ params }: PageProps) {
   const { id } = await params;
 
-  const [container, current, games] = await Promise.all([
+  const [container, current, games, automation] = await Promise.all([
     getContainer(id),
     getContainerOptions(id),
     listGames(),
+    getAutomation(id),
   ]);
-  const error = container.error ?? current.error ?? games.error;
+  const hasData = Boolean(container.data?.labels['qube.server.datapath']);
+  const error = container.error ?? current.error ?? games.error ?? automation.error;
   const game = games.data?.find((candidate) => candidate.id === current.data?.game);
   if (games.data && current.data && !game) notFound();
 
   return (
     <div className="flex flex-col min-h-screen">
       <Navbar />
-      <main className="flex-1 container mx-auto px-4 py-8">
+      <main className="flex-1 container mx-auto px-4 py-4 md:py-8">
         <div className="flex flex-col gap-6 max-w-3xl">
           <div className="flex flex-col gap-2">
             <Button variant="ghost" size="sm" className="w-fit -ml-3" asChild>
@@ -59,6 +62,10 @@ export default async function Page({ params }: PageProps) {
                 currentOptions: current.data.options,
               }}
             />
+          )}
+
+          {container.data && automation.data && (hasData || automation.data.autoStopSupported) && (
+            <AutomationForm containerId={id} initial={automation.data} hasData={hasData} />
           )}
         </div>
       </main>

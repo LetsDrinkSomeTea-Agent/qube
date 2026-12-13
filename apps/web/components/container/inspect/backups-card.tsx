@@ -84,7 +84,7 @@ export function BackupsCard({ containerId, isRunning, policy, basePath }: Backup
   const restoreBlocked = isRunning ? 'Stop the server first' : undefined;
 
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
           <CardTitle>Backups</CardTitle>
@@ -92,6 +92,7 @@ export function BackupsCard({ containerId, isRunning, policy, basePath }: Backup
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
+            size="lg"
             disabled={busy}
             onClick={() => act(() => createBackup(containerId), 'Backup created')}
           >
@@ -99,6 +100,7 @@ export function BackupsCard({ containerId, isRunning, policy, basePath }: Backup
           </Button>
           <Button
             variant="outline"
+            size="lg"
             disabled={busy || isRunning}
             title={restoreBlocked}
             onClick={() => {
@@ -142,28 +144,36 @@ export function BackupsCard({ containerId, isRunning, policy, basePath }: Backup
                   <TableCell className="tabular-nums">{formatBytes(backup.sizeBytes)}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" size="sm" asChild>
-                        <a href={backupDownloadPath(basePath, containerId, backup.id)} download>
-                          <IconDownload /> Download
+                      <Button variant="outline" size="sm" className="max-md:size-10" asChild>
+                        <a
+                          href={backupDownloadPath(basePath, containerId, backup.id)}
+                          download
+                          aria-label={`Download backup ${backup.id}`}
+                        >
+                          <IconDownload /> <span className="max-md:hidden">Download</span>
                         </a>
                       </Button>
                       <Button
                         variant="outline"
                         size="sm"
+                        className="max-md:size-10"
                         disabled={busy || isRunning}
                         title={restoreBlocked}
+                        aria-label={`Restore backup ${backup.id}`}
                         onClick={() => setToRestore(backup)}
                       >
-                        <IconHistory /> Restore
+                        <IconHistory /> <span className="max-md:hidden">Restore</span>
                       </Button>
                       <Button
                         variant="outline"
                         size="sm"
+                        className="max-md:size-10"
                         disabled={busy}
                         aria-label={`Delete backup ${backup.id}`}
                         onClick={() => setToDelete(backup)}
                       >
-                        <IconTrash className="text-red-500" /> Delete
+                        <IconTrash className="text-red-500" />{' '}
+                        <span className="max-md:hidden">Delete</span>
                       </Button>
                     </div>
                   </TableCell>

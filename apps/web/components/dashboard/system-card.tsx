@@ -15,10 +15,16 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
   );
 }
 
-export function SystemCard({ system }: { system: SystemInfo | null }) {
+export function SystemCard({
+  system,
+  className,
+}: {
+  system: SystemInfo | null;
+  className?: string;
+}) {
   if (!system) {
     return (
-      <Card>
+      <Card size="sm" className={className}>
         <CardHeader>
           <CardTitle>System</CardTitle>
         </CardHeader>
@@ -33,7 +39,7 @@ export function SystemCard({ system }: { system: SystemInfo | null }) {
   const usedMb = memoryAvailableMb === null ? null : memoryTotalMb - memoryAvailableMb;
 
   return (
-    <Card>
+    <Card size="sm" className={className}>
       <CardHeader>
         <CardTitle>System</CardTitle>
       </CardHeader>
