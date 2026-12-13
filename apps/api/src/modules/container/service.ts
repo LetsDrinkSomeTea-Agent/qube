@@ -27,6 +27,12 @@ const DATA_VOLUME_PREFIX = 'qube-data-';
 const HELPER_IMAGE = 'busybox';
 const BYTES_PER_MB = 1024 * 1024;
 
+/** HTTP status for a failed Docker call on a container that exists: Docker's own 4xx (e.g. 409 "is running"), else 500. */
+function dockerErrorStatus(err: unknown): 400 | 404 | 409 | 500 {
+  const code = (err as { statusCode?: number } | null)?.statusCode;
+  return code === 400 || code === 404 || code === 409 ? code : 500;
+}
+
 /** A followed container log, see ContainerService.openLogFeed. */
 export interface LogFeed {
   /** Starts the delivery; returns the function that stops it and closes the connection to Docker. */
@@ -362,7 +368,7 @@ export class ContainerService {
     } catch (err) {
       console.error(`Failed to start container with ID: ${containerId}; ${err}`);
       throw status(
-        404,
+        dockerErrorStatus(err),
         `Failed to start container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
       );
     }
@@ -379,7 +385,7 @@ export class ContainerService {
     } catch (err) {
       console.error(`Failed to restart container with ID: ${containerId}; ${err}`);
       throw status(
-        404,
+        dockerErrorStatus(err),
         `Failed to restart container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
       );
     }
@@ -397,7 +403,7 @@ export class ContainerService {
     } catch (err) {
       console.error(`Failed to stop container with ID: ${containerId}; ${err}`);
       throw status(
-        404,
+        dockerErrorStatus(err),
         `Failed to stop container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
       );
     }
@@ -417,11 +423,12 @@ export class ContainerService {
     );
     const container = docker.getContainer(containerId);
     try {
-      await container.remove({ force: force });
+      // v: also drop the image's anonymous volumes; the named data volume stays (removeData decides)
+      await container.remove({ force, v: true });
     } catch (err) {
       console.error(`Failed to delete container with ID: ${containerId}; ${err}`);
       throw status(
-        404,
+        dockerErrorStatus(err),
         `Failed to delete container with ID: ${containerId}; ${err}` satisfies ContainerModel.response
       );
     }
