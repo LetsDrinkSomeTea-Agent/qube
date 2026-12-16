@@ -151,7 +151,7 @@ export class ServerService {
       slug,
       domain: slug ? buildDomain(slug, getRootDomain()) : null,
       traefik,
-      network: NetworkService.getNetworkName(),
+      network: NetworkService.networkForServer(traefik),
       hostPorts,
     });
   }

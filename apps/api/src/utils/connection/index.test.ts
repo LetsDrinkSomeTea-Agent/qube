@@ -33,6 +33,12 @@ describe('getConnectionHost', () => {
     expect(getConnectionHost({ QUBE_PUBLIC_HOST: 'host.lan' })).toBe('host.lan');
     expect(getConnectionHost({})).toBe('localhost');
   });
+
+  test('QUBE_GAME_HOST wins (servers behind the tunnel are reached at the VPS)', () => {
+    expect(
+      getConnectionHost({ DOMAIN: 'qube.example.com', QUBE_GAME_HOST: 'play.example.com' })
+    ).toBe('play.example.com');
+  });
 });
 
 describe('buildAddress', () => {

@@ -19,9 +19,12 @@ export function getPublicHost(env: Record<string, string | undefined> = process.
   return env.QUBE_PUBLIC_HOST || DEFAULT_PUBLIC_HOST;
 }
 
-/** Host part of `<host>:<port>` addresses: the base domain itself, else the public host. */
+/**
+ * Host part of `<host>:<port>` addresses: QUBE_GAME_HOST (e.g. the tunnel VPS), else the base
+ * domain itself, else the public host.
+ */
 export function getConnectionHost(env: Record<string, string | undefined> = process.env) {
-  return getRootDomain(env) ?? getPublicHost(env);
+  return env.QUBE_GAME_HOST?.trim() || getRootDomain(env) || getPublicHost(env);
 }
 
 export function buildDomain(slug: string, rootDomain: string | null): string | null {

@@ -135,7 +135,7 @@ export class SettingsService {
         slug,
         domain,
         traefik,
-        network: NetworkService.getNetworkName(),
+        network: NetworkService.networkForServer(traefik),
         hostPorts,
         serverId: serverName.replace(/^qube-server-/, ''),
       }),

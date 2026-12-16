@@ -72,6 +72,8 @@ export namespace ContainerModel {
     labels: Record<string, string>;
     env: Record<string, string>;
     cmd?: string[];
+    /** Docker network the container joins (server network or tunnel network). */
+    network: string;
     /** Published host ports. */
     portBindings: { host: number; container: number; protocol: 'tcp' | 'udp' }[];
     /** Container ports that are only reachable inside the server network. */

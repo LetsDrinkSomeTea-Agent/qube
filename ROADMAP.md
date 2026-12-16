@@ -47,8 +47,14 @@ links:
 - [x] Automatik-Einstellungen in der UI (ohne Neuerstellen des Containers)
 
 ## Phase 5 — Ohne Portfreigabe (Companion auf VPS)
-- [ ] Idee: WireGuard-Tunnel qube → VPS, Agent auf dem VPS setzt nftables-Weiterleitungen (TCP+UDP) nach Portliste von qube
-- [ ] Offen: Portspanne an der Provider-Firewall, echte Spieler-IP (Policy-Routing) oder VPS-IP
+- [x] Entscheidung: echte Spieler-IP per DNAT + Policy-Routing (kein HAProxy: kein UDP, PROXY-Protokoll kann kaum ein Spiel)
+- [x] VPS statisch statt Agent: ganze Spanne 25000-25099 (TCP+UDP) → qube, WireGuard UDP 25100 (apps/tunnel/vps/setup.sh)
+- [x] API: QUBE_PORT_RANGE, Tunnel-Netz qube-tunnel (Web-Spiele hinter Traefik bleiben), QUBE_GAME_HOST als Adresse
+- [x] Dienst `tunnel` (Compose-Profil): WireGuard + Routing-Regeln, räumt beim Stoppen ab
+- [x] VPS eingerichtet (wg-quick@wg-qube)
+- [ ] Provider-Firewall: 25000-25100 TCP+UDP freigeben (User)
+- [ ] Ende-zu-Ende-Test: Minecraft über VPS, Spieler-IP im Log, Valheim in der Steam-Liste mit VPS-IP
+- [ ] Danach: SRV-Records (Minecraft Java ohne Port) auf QUBE_GAME_HOST
 
 ## Später
 - [ ] DNS-Automatik: qube legt SRV-Records an (Minecraft ohne Port), Provider-Schnittstelle, Hetzner zuerst
