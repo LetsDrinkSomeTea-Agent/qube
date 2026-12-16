@@ -31,14 +31,26 @@ export function buildDomain(slug: string, rootDomain: string | null): string | n
   return rootDomain ? `${slug}.${rootDomain}` : null;
 }
 
+/** Label holding the SRV record (relative to the DNS zone) of a server, see utils/dns. */
+export const SRV_LABEL = 'qube.server.srv';
+
 /**
- * What players type in: https://<domain> for web games behind Traefik, otherwise `<host>:<port>`
- * (`http://` in front for web games). Only web games have a domain of their own.
+ * The server's own domain: web games have one, games with an SRV record, too. Older port servers
+ * may still carry the label without using it.
+ */
+export function serverDomainOf(game: AnyGame | undefined, labels: Record<string, string>) {
+  const hasDomain = game?.http || (game?.srv && labels[SRV_LABEL]);
+  return hasDomain ? labels['qube.server.domain'] || null : null;
+}
+
+/**
+ * What players type in: https://<domain> for web games behind Traefik, the bare domain for games
+ * with an SRV record, otherwise `<host>:<port>` (`http://` in front for web games).
  */
 export function buildAddress(params: {
   game: AnyGame;
   traefik: boolean;
-  /** `<slug>.<DOMAIN>` of a web game, null for all other games. */
+  /** `<slug>.<DOMAIN>` of a web game or a game with an SRV record, else null. */
   domain: string | null;
   /** See getConnectionHost. */
   host: string;
@@ -46,6 +58,7 @@ export function buildAddress(params: {
 }): string | null {
   const { game, traefik, domain, host, portMappings } = params;
   if (game.http && traefik && domain) return `https://${domain}`;
+  if (!game.http && game.srv && domain) return domain;
 
   const primary = planPortSpecs(game, traefik).find((spec) => spec.primary && !spec.internal);
   const mapping = primary && portMappings.find((m) => m.name === primary.name);

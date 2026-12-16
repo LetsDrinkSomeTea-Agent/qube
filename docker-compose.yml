@@ -37,6 +37,10 @@ services:
       - QUBE_GAME_HOST
       - QUBE_TUNNEL_ENDPOINT
       - QUBE_TUNNEL_SUBNET
+      # optional: SRV-Records (Minecraft Java ohne Port), siehe .env.example
+      - QUBE_DNS_PROVIDER
+      - QUBE_DNS_ZONE
+      - HETZNER_API_TOKEN
       - CF_API_KEY
     restart: unless-stopped
 

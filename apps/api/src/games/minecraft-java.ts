@@ -52,6 +52,7 @@ export const minecraftJava = defineGame({
     ...minecraftCommon({ motd: 'Minecraft Server deployed by QUBE', onlineMode: false }),
   }),
   ports: [{ name: 'game', container: 25565, protocol: 'tcp', primary: true }],
+  srv: { service: 'minecraft', port: 'game' },
   dataPath: '/data',
   memory: (options) => ({ limitMb: Math.ceil(options.memoryMb * JAVA_OVERHEAD) }),
   requiresSecrets: (options) => (options.type === 'AUTO_CURSEFORGE' ? ['CF_API_KEY'] : []),

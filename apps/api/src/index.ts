@@ -16,6 +16,7 @@ import { health } from './modules/health';
 import { auth, getAuthStartupState } from './utils/auth';
 import { startMinuteLoop } from './utils/minute-loop';
 import { getPortRange } from './utils/ports';
+import { readDnsConfig } from './utils/dns';
 import { readTunnelConfig } from './utils/tunnel';
 
 const DEFAULT_PORT = 8080;
@@ -87,6 +88,7 @@ function readConfigOrExit() {
       automation: readAutomationDefaults(),
       portRange: getPortRange(),
       tunnel: readTunnelConfig(),
+      dns: readDnsConfig(),
     };
   } catch (error) {
     console.error(`${(error as Error).message}. Refusing to start.`);
@@ -125,6 +127,11 @@ function startServer() {
   startAutomation(config);
   if (config.portRange) {
     console.log(`Host ports for new servers: ${config.portRange.from}-${config.portRange.to}.`);
+  }
+  if (config.dns) {
+    console.log(
+      `SRV records in zone ${config.dns.zone} (${config.dns.provider}) -> ${config.dns.target}.`
+    );
   }
   if (config.tunnel) {
     console.log(

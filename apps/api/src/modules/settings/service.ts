@@ -2,6 +2,7 @@ import { status } from 'elysia';
 import { getGame } from '../../games';
 import { getSecretOptionNames, parseGameOptions } from '../../games/options';
 import type { AnyGame } from '../../games/types';
+import { serverDomainOf, SRV_LABEL } from '../../utils/connection';
 import { serverKeyOf } from '../backups/names';
 import type { ContainerModel } from '../container/model';
 import { ContainerService, NetworkService, docker } from '../container/service';
@@ -101,7 +102,7 @@ export class SettingsService {
     const name = body.name?.trim() || stored.name;
     const traefik = labels['traefik.enable'] === 'true';
     const slug = labels['qube.server.slug'] || null;
-    const domain = game.http ? labels['qube.server.domain'] || null : null;
+    const domain = serverDomainOf(game, labels);
     const hostPorts = hostPortsOf(
       ContainerService.readPortMappings(info.HostConfig.PortBindings, game, traefik, labels)
     );
@@ -120,25 +121,29 @@ export class SettingsService {
     const options = parseGameOptions(game, fillSecrets(game, body.options, current), { name });
     const image = typeof game.image === 'function' ? game.image(options) : game.image;
     const serverName = info.Name.replace(/^\//, '');
+    const spec = buildContainerSpec({
+      game,
+      options,
+      secrets: readSecrets(game, options),
+      name,
+      image,
+      slug,
+      domain,
+      traefik,
+      network: NetworkService.networkForServer(traefik),
+      hostPorts,
+      serverId: serverName.replace(/^qube-server-/, ''),
+    });
+    // Ports and domain stay, so does the SRV record.
+    const srv = labels[SRV_LABEL];
+    if (srv) spec.labels[SRV_LABEL] = srv;
     return {
       oldId: info.Id,
       originalName: serverName,
       key: serverKeyOf(serverName, info.Id),
       gameId: game.id,
       name,
-      spec: buildContainerSpec({
-        game,
-        options,
-        secrets: readSecrets(game, options),
-        name,
-        image,
-        slug,
-        domain,
-        traefik,
-        network: NetworkService.networkForServer(traefik),
-        hostPorts,
-        serverId: serverName.replace(/^qube-server-/, ''),
-      }),
+      spec,
     };
   }
 

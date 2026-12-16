@@ -11,11 +11,14 @@ async function rejection(run: () => Promise<unknown>): Promise<{ code: number; r
 }
 
 describe('ServerService.deploy validation', () => {
-  test('a subdomain is only for web games', async () => {
+  test('a subdomain is only for web games and games with SRV records', async () => {
     const error = await rejection(() =>
       ServerService.deploy({ game: 'terraria', name: 'T', subdomain: 'terraria' })
     );
-    expect(error).toMatchObject({ code: 400, response: 'subdomain: only for web games' });
+    expect(error).toMatchObject({
+      code: 400,
+      response: 'subdomain: only for web games and games with SRV records',
+    });
   });
 
   test('an unknown game is a 404', async () => {

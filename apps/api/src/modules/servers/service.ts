@@ -3,14 +3,15 @@ import { getGame } from '../../games';
 import { parseGameOptions } from '../../games/options';
 import { planPortSpecs } from '../../games/ports';
 import type { AnyGame } from '../../games/types';
-import { buildDomain, getRootDomain } from '../../utils/connection';
+import { buildDomain, getRootDomain, SRV_LABEL } from '../../utils/connection';
+import { DnsService, readDnsConfig, srvRecordName } from '../../utils/dns';
 import { PortUtils } from '../../utils/ports';
 import { isValidSubdomain, makeUniqueSlug, slugify, isSlugTaken } from '../../utils/slug';
 import { isTraefikActive } from '../../utils/traefik';
 import { ContainerModel } from '../container/model';
 import { ContainerService, NetworkService } from '../container/service';
 import { deployJobs } from './jobs';
-import { buildContainerSpec } from './spec';
+import { buildContainerSpec, readAssignedPorts } from './spec';
 import type { ServerModel } from './model';
 
 /**
@@ -56,6 +57,43 @@ async function resolveSlug(name: string, subdomain: string | undefined): Promise
   return subdomain;
 }
 
+/** Web games get a subdomain, games with an SRV record too when DNS automation is on. */
+function hasOwnDomain(game: AnyGame): boolean {
+  return Boolean(game.http || (game.srv && readDnsConfig() && getRootDomain()));
+}
+
+/**
+ * The SRV record of a new server (see GameDefinition.srv). A failure only costs the short address:
+ * the server is then shown as `<host>:<port>`.
+ */
+async function createSrvRecord(game: AnyGame, spec: ContainerModel.containerSpec) {
+  const dns = readDnsConfig();
+  const domain = spec.labels['qube.server.domain'];
+  const srv = game.srv;
+  if (!dns || !domain || !srv || game.http) return null;
+  const portSpec = game.ports.find((p) => p.name === srv.port);
+  const port = readAssignedPorts(spec.labels)[srv.port];
+  if (!portSpec || port === undefined) return null;
+  const name = srvRecordName({
+    service: srv.service,
+    protocol: portSpec.protocol,
+    domain,
+    zone: dns.zone,
+  });
+  if (!name) {
+    console.warn(`DNS: ${domain} is not inside QUBE_DNS_ZONE ${dns.zone}, no SRV record`);
+    return null;
+  }
+  try {
+    await DnsService.setSrv(dns, name, port);
+    console.info(`DNS: SRV ${name} -> ${dns.target}:${port}`);
+    return { dns, name };
+  } catch (error) {
+    console.warn(describeError(error));
+    return null;
+  }
+}
+
 /** Message of whatever a deployment step threw (HTTP-style `status()` errors or plain errors). */
 export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -90,13 +128,14 @@ export class ServerService {
   private static async validate(body: ServerModel.createBody): Promise<DeployPlan> {
     const game = getGame(body.game);
     if (!game) throw status(404, `Unknown game '${body.game}'`);
-    if (body.subdomain !== undefined && !game.http) {
-      throw status(400, 'subdomain: only for web games');
+    const named = hasOwnDomain(game);
+    if (body.subdomain !== undefined && !named) {
+      throw status(400, 'subdomain: only for web games and games with SRV records');
     }
 
     const options = parseGameOptions(game, body.options, { name: body.name });
     const secrets = readSecrets(game, options);
-    const slug = game.http ? await resolveSlug(body.name, body.subdomain) : null;
+    const slug = named ? await resolveSlug(body.name, body.subdomain) : null;
     return { body, game, options, secrets, slug };
   }
 
@@ -117,9 +156,17 @@ export class ServerService {
         progress: undefined,
         message: 'Creating the container',
       });
-      const containerId = await serialized(async () =>
-        ContainerService.createContainer(await this.buildSpec(plan, image))
-      );
+      const containerId = await serialized(async () => {
+        const spec = await this.buildSpec(plan, image);
+        const srv = await createSrvRecord(game, spec);
+        if (srv) spec.labels[SRV_LABEL] = srv.name;
+        try {
+          return await ContainerService.createContainer(spec);
+        } catch (error) {
+          if (srv) await DnsService.deleteSrv(srv.dns, srv.name).catch(() => undefined);
+          throw error;
+        }
+      });
       deployJobs.update(jobId, { containerId });
 
       if (body.startOnDeploy) {

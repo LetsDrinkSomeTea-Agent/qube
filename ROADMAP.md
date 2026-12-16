@@ -52,13 +52,14 @@ links:
 - [x] API: QUBE_PORT_RANGE, Tunnel-Netz qube-tunnel (Web-Spiele hinter Traefik bleiben), QUBE_GAME_HOST als Adresse
 - [x] Dienst `tunnel` (Compose-Profil): WireGuard + Routing-Regeln, räumt beim Stoppen ab
 - [x] VPS eingerichtet (wg-quick@wg-qube)
-- [ ] Provider-Firewall: 25000-25100 TCP+UDP freigeben (User)
-- [ ] Ende-zu-Ende-Test: Minecraft über VPS, Spieler-IP im Log, Valheim in der Steam-Liste mit VPS-IP
-- [ ] Danach: SRV-Records (Minecraft Java ohne Port) auf QUBE_GAME_HOST
+- [x] Provider-Firewall: 25000-25100 TCP+UDP freigegeben (User)
+- [x] Ende-zu-Ende-Test (2026-12-17): Minecraft über VPS-Port, echte Spieler-IP im Log, UDP mit echter IP, Ausgang = VPS-IP
+- [x] SRV-Records (Minecraft Java ohne Port) auf QUBE_GAME_HOST, Hetzner; angelegt beim Deploy, bleibt bei Einstellungen, weg beim Löschen
+- [ ] PR an zaroc-dev/qube
 
 ## Später
-- [ ] DNS-Automatik: qube legt SRV-Records an (Minecraft ohne Port), Provider-Schnittstelle, Hetzner zuerst
+- [ ] DNS: weitere Provider (Cloudflare …); Subdomain für SRV-Spiele im Deploy-Formular wählbar (bisher aus dem Namen)
 - [ ] Modrinth als Modpack-Quelle (kein API-Key nötig)
-- [ ] Auto-Stop bei Inaktivität, Discord-Benachrichtigungen, mehrere Benutzer/Rollen
+- [ ] Discord-Benachrichtigungen, mehrere Benutzer/Rollen
 - [ ] Login: Passwort-Stärke prüfen statt nur Länge
 - [ ] Betrieb auf einem Server (VPS zu klein für Minecraft)

@@ -33,6 +33,9 @@ Spieler ──► VPS:25000-25099 ──(WireGuard, UDP 25100)──► qube-Hos
    QUBE_GAME_HOST=play.example.org   # A-Record auf den VPS
    ```
 5. `docker compose up -d --build`; `docker logs qube-tunnel` meldet „verbunden“.
+6. Optional SRV-Records (Minecraft Java ohne Port): `QUBE_DNS_PROVIDER=hetzner`, `QUBE_DNS_ZONE=example.org`,
+   `HETZNER_API_TOKEN`; `QUBE_GAME_HOST` muss dann ein Hostname sein. Neue Minecraft-Server bekommen
+   `<name>.DOMAIN` als Adresse (SRV → `QUBE_GAME_HOST:Port`).
 
 Der Host braucht das WireGuard-Kernelmodul (`modprobe wireguard`, ab Linux 5.6 enthalten).
 

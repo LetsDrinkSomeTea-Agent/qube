@@ -8,7 +8,8 @@ import tar from 'tar-stream';
 import { Readable } from 'node:stream';
 import { getGame } from '../../games';
 import { containerPortOf, planPortSpecs, protocolsOf } from '../../games/ports';
-import { buildAddress, getConnectionHost } from '../../utils/connection';
+import { buildAddress, getConnectionHost, serverDomainOf, SRV_LABEL } from '../../utils/connection';
+import { DnsService, readDnsConfig } from '../../utils/dns';
 import { networkForServer, readTunnelConfig, type TunnelConfig } from '../../utils/tunnel';
 import type { PortMapping } from '../../utils/connection';
 import { createLogLineDecoder, demuxDockerStream } from '../../utils/docker-stream';
@@ -40,6 +41,10 @@ function dockerErrorStatus(err: unknown): 400 | 404 | 409 | 500 {
 export interface LogFeed {
   /** Starts the delivery; returns the function that stops it and closes the connection to Docker. */
   subscribe(handlers: { onLine(line: LogLine): void; onEnd(): void }): () => void;
+}
+
+function describeDnsError(err: unknown) {
+  return err instanceof Error ? err.message : String(err);
 }
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
@@ -258,8 +263,7 @@ export class ContainerService {
     const labels = cInfo.Config.Labels ?? {};
     const game = getGame(labels['qube.server.game'] ?? '');
     const traefik = labels['traefik.enable'] === 'true';
-    // Only web games have a domain of their own; older port servers may still carry the label.
-    const domain = game?.http ? labels['qube.server.domain'] || null : null;
+    const domain = serverDomainOf(game, labels);
     const portMappings = this.readPortMappings(
       cInfo.HostConfig.PortBindings,
       game,
@@ -486,6 +490,7 @@ export class ContainerService {
       );
     }
 
+    await this.removeSrvRecord(labels);
     if (removeData) {
       await this.removeServerData(containerId, labels);
       const key = serverKeyOf(Name, containerId);
@@ -494,6 +499,18 @@ export class ContainerService {
       await deleteAutomation(dir, key);
     }
     return containerId;
+  }
+
+  /** Best effort: a record left behind only points to a free port, deleting the server must not fail. */
+  private static async removeSrvRecord(labels: Record<string, string>) {
+    const name = labels[SRV_LABEL];
+    const dns = name ? readDnsConfig() : null;
+    if (!name || !dns) return;
+    try {
+      await DnsService.deleteSrv(dns, name);
+    } catch (err) {
+      console.warn(`${describeDnsError(err)}; remove it by hand`);
+    }
   }
 
   private static async removeServerData(containerId: string, labels: Record<string, string>) {
@@ -721,7 +738,7 @@ export class ContainerService {
     return this.execInContainer(containerId, game.console.command(input));
   }
 
-  /** Slugs of all web game servers, running or stopped (other games have no subdomain). */
+  /** Slugs of all servers with a domain (web games, SRV records), running or stopped. */
   static async listSlugs(): Promise<Set<string>> {
     await this.verifyDockerConnection();
     const containers = await docker.listContainers({
@@ -731,7 +748,8 @@ export class ContainerService {
     return new Set(
       containers.flatMap((c) => {
         const slug = c.Labels['qube.server.slug'];
-        return slug && getGame(c.Labels['qube.server.game'] ?? '')?.http ? [slug] : [];
+        const game = getGame(c.Labels['qube.server.game'] ?? '');
+        return slug && serverDomainOf(game, c.Labels) ? [slug] : [];
       })
     );
   }

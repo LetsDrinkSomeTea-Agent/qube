@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { getGame } from '../../games';
-import { buildAddress, buildDomain, getConnectionHost, getPublicHost } from '.';
+import {
+  buildAddress,
+  buildDomain,
+  getConnectionHost,
+  getPublicHost,
+  serverDomainOf,
+  SRV_LABEL,
+} from '.';
 import type { PortMapping } from '.';
 
 const mapping = (name: string, host: number, container = host): PortMapping => ({
@@ -101,5 +108,32 @@ describe('buildAddress', () => {
 
   test('is null when no primary port is mapped', () => {
     expect(buildAddress({ ...base, game: terraria, traefik: false, portMappings: [] })).toBeNull();
+  });
+});
+
+describe('SRV games', () => {
+  const minecraft = getGame('minecraft-java')!;
+  const ports = [mapping('game', 25001, 25565)];
+
+  test('the bare domain once the record exists, else host and port', () => {
+    const params = {
+      game: minecraft,
+      traefik: false,
+      host: 'play.example.com',
+      portMappings: ports,
+    };
+    expect(buildAddress({ ...params, domain: 'survival.qube.example.com' })).toBe(
+      'survival.qube.example.com'
+    );
+    expect(buildAddress({ ...params, domain: null })).toBe('play.example.com:25001');
+  });
+
+  test('serverDomainOf needs the SRV label for non-web games', () => {
+    const labels = { 'qube.server.domain': 'survival.qube.example.com' };
+    expect(serverDomainOf(minecraft, labels)).toBeNull();
+    expect(
+      serverDomainOf(minecraft, { ...labels, [SRV_LABEL]: '_minecraft._tcp.survival.qube' })
+    ).toBe('survival.qube.example.com');
+    expect(serverDomainOf(getGame('terraria')!, { ...labels, [SRV_LABEL]: 'x' })).toBeNull();
   });
 });
