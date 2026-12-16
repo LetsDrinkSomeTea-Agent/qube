@@ -55,7 +55,7 @@ links:
 - [x] Provider-Firewall: 25000-25100 TCP+UDP freigegeben (User)
 - [x] Ende-zu-Ende-Test (2026-12-17): Minecraft über VPS-Port, echte Spieler-IP im Log, UDP mit echter IP, Ausgang = VPS-IP
 - [x] SRV-Records (Minecraft Java ohne Port) auf QUBE_GAME_HOST, Hetzner; angelegt beim Deploy, bleibt bei Einstellungen, weg beim Löschen
-- [ ] PR an zaroc-dev/qube
+- [x] PR zaroc-dev/qube#6 offen (Review User)
 
 ## Später
 - [ ] DNS: weitere Provider (Cloudflare …); Subdomain für SRV-Spiele im Deploy-Formular wählbar (bisher aus dem Namen)
