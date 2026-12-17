@@ -32,6 +32,15 @@ services:
       - NETWORK_NAME=qube-server-network
       # optional: Serverdaten als Host-Ordner statt Docker-Volume
       - QUBE_DATA_DIR
+      # optional: Ports nur aus dieser Spanne, Adresse für Spieler, Tunnel (apps/tunnel/README.md)
+      - QUBE_PORT_RANGE
+      - QUBE_GAME_HOST
+      - QUBE_TUNNEL_ENDPOINT
+      - QUBE_TUNNEL_SUBNET
+      # optional: SRV-Records (Minecraft Java ohne Port), siehe .env.example
+      - QUBE_DNS_PROVIDER
+      - QUBE_DNS_ZONE
+      - HETZNER_API_TOKEN
       - CF_API_KEY
     restart: unless-stopped
 
@@ -92,6 +101,24 @@ services:
       - HETZNER_API_TOKEN
     networks:
       - qube-server-network
+    restart: unless-stopped
+
+  # Tunnel-Companion (optional, COMPOSE_PROFILES=tunnel): WireGuard zum VPS + Routing des Tunnel-Netzes.
+  tunnel:
+    build: apps/tunnel
+    container_name: qube-tunnel
+    profiles: ['tunnel']
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - QUBE_TUNNEL_ENDPOINT
+      - QUBE_TUNNEL_PEER_PUBLIC_KEY
+      - QUBE_TUNNEL_PRIVATE_KEY
+      - QUBE_TUNNEL_SUBNET
+      - QUBE_TUNNEL_ADDRESS
+    # Beim Stoppen räumt der Dienst Schnittstelle und Regeln ab
+    stop_grace_period: 10s
     restart: unless-stopped
 
 volumes:

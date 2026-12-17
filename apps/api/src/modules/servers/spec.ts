@@ -22,6 +22,7 @@ export interface SpecInput {
   slug: string | null;
   domain: string | null;
   traefik: boolean;
+  /** Docker network of the container; Traefik reaches web games through it. */
   network: string;
   /** First host port per PortSpec name: freshly allocated, or taken over from a running server. */
   hostPorts: Record<string, number>;
@@ -93,6 +94,7 @@ export function buildContainerSpec(
     name,
     serverId: input.serverId,
     image: input.image,
+    network: input.network,
     labels,
     env: { ...game.env(options, ctx), ...input.secrets },
     cmd: game.cmd?.(options),

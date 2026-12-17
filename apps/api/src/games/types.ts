@@ -65,6 +65,12 @@ export interface GameDefinition<S extends TObject = TObject> {
    * games get a subdomain; all others are reached at `<DOMAIN>:<port>`.
    */
   http?: { port: number };
+  /**
+   * The game looks up an SRV record (`_<service>._<protocol>.<host>`), so players can connect by
+   * name without a port. With DNS automation (QUBE_DNS_PROVIDER) the server gets a subdomain and
+   * a record pointing to QUBE_GAME_HOST and the host port of `port` (a PortSpec name).
+   */
+  srv?: { service: string; port: string };
   /** Volume mount for persistent data. */
   dataPath?: string;
   /** Hard container memory limit (cgroup), including overhead. */

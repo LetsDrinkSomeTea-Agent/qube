@@ -13,6 +13,36 @@ const MAX_PORT = 65535;
 /** Host ports as '<port>/<protocol>', e.g. '25565/tcp'. */
 export type ReservedPorts = Set<string>;
 
+/** Inclusive span of host ports servers may use (QUBE_PORT_RANGE), e.g. the ports a tunnel forwards. */
+export interface PortRange {
+  from: number;
+  to: number;
+}
+
+/** Parses 'FROM-TO' (inclusive); empty means no limit. Throws on anything else, a typo must not go unnoticed. */
+export function parsePortRange(value: string | undefined): PortRange | null {
+  if (!value?.trim()) return null;
+  const match = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(value);
+  const from = Number(match?.[1]);
+  const to = Number(match?.[2]);
+  if (!match || from < 1 || to > MAX_PORT || from > to) {
+    throw new Error(`QUBE_PORT_RANGE must look like 25000-25099, got '${value}'`);
+  }
+  return { from, to };
+}
+
+export function getPortRange(
+  env: Record<string, string | undefined> = process.env
+): PortRange | null {
+  return parsePortRange(env.QUBE_PORT_RANGE);
+}
+
+/** Where the search starts: the wished port when the range allows it, else the start of the range. */
+export function searchStart(wished: number, count: number, range: PortRange | null): number {
+  if (!range) return wished;
+  return wished >= range.from && wished + count - 1 <= range.to ? wished : range.from;
+}
+
 /** Keys of `count` consecutive ports from `start`, once per protocol. */
 function portKeys(start: number, count: number, protocols: Protocol[]): string[] {
   return protocols.flatMap((protocol) =>
@@ -22,16 +52,20 @@ function portKeys(start: number, count: number, protocols: Protocol[]): string[]
 
 /**
  * First start port at or after `from` where `count` consecutive ports are free (not reserved) for
- * every one of the protocols. Looks at most SEARCH_RANGE ports ahead; null when nothing fits.
+ * every one of the protocols. Looks at most SEARCH_RANGE ports ahead and, with `to`, never past it
+ * (the last port of the range included); null when nothing fits.
  */
 export function findFreePortRange(params: {
   from: number;
+  /** Last port the range may use (inclusive). */
+  to?: number;
   count: number;
   protocols: Protocol[];
   reserved: ReservedPorts;
 }): number | null {
   const { from, count, protocols, reserved } = params;
-  const lastStart = Math.min(from + SEARCH_RANGE, MAX_PORT - count + 1);
+  const lastPort = Math.min(params.to ?? MAX_PORT, MAX_PORT);
+  const lastStart = Math.min(from + SEARCH_RANGE, lastPort - count + 1);
   for (let start = from; start <= lastStart; start++) {
     if (portKeys(start, count, protocols).every((key) => !reserved.has(key))) return start;
   }
@@ -101,11 +135,15 @@ export class PortUtils {
 
   /**
    * Picks a host port (range) per spec: the container port if free, otherwise the next free range
-   * (contiguous, free for all protocols of the spec). Returns the first host port of each spec by name. Internal specs are skipped.
+   * (contiguous, free for all protocols of the spec). With QUBE_PORT_RANGE only ports inside it.
+   * Returns the first host port of each spec by name. Internal specs are skipped.
    * Not safe on its own against concurrent calls: callers serialize allocation + container creation
    * (see modules/servers/service.ts).
    */
-  static async allocate(specs: PortSpec[]): Promise<Record<string, number>> {
+  static async allocate(
+    specs: PortSpec[],
+    range: PortRange | null = getPortRange()
+  ): Promise<Record<string, number>> {
     const published = specs.filter((spec) => !spec.internal);
     if (published.length === 0) return {};
 
@@ -116,14 +154,19 @@ export class PortUtils {
     for (const spec of published) {
       const count = spec.count ?? 1;
       const protocols = protocolsOf(spec);
-      let from = spec.container;
+      let from = searchStart(spec.container, count, range);
+      // A wished port inside the range starts the search there; the ports before it come second.
+      let wrapped = !range || from === range.from;
       for (;;) {
-        const start = findFreePortRange({ from, count, protocols, reserved });
+        const start = findFreePortRange({ from, to: range?.to, count, protocols, reserved });
+        if (start === null && !wrapped && range) {
+          wrapped = true;
+          from = range.from;
+          continue;
+        }
         if (start === null) {
-          throw status(
-            500,
-            `No free ${protocols.join('/')} ports found for ${spec.name} near ${from}`
-          );
+          const where = range ? `in ${range.from}-${range.to} (QUBE_PORT_RANGE)` : `near ${from}`;
+          throw status(500, `No free ${protocols.join('/')} ports found for ${spec.name} ${where}`);
         }
         if (await this.isRangeBindable(start, count, protocols)) {
           for (const key of portKeys(start, count, protocols)) reserved.add(key);

@@ -4,8 +4,6 @@ desc: Game-Server per Docker verwalten (Minecraft Java/Bedrock, Scribble-rs) –
 links:
   Fork: https://github.com/LetsDrinkSomeTea-Agent/qube
   Original: https://github.com/zaroc-dev/qube
-  Bestandsaufnahme: C24
-  Test-UI: https://qube-test.letsdrinksometea.de
 ---
 
 ## Phase 1 — Lauffähig und sicher
@@ -18,7 +16,7 @@ links:
 - [x] README, .env.example, CI, Tests
 - [~] CurseForge-API-Key: temporärer Key vom User aktiv (lokal), eigener Key über das Formular (README)
 
-- [~] PR an zaroc-dev/qube (Review durch User)
+- [x] PR an zaroc-dev/qube gemergt (#5)
 
 ## Phase 2 — One-Click-Deployment (Vision)
 - [x] Spiele als deklarative Definition im Code (ein Ort pro Spiel), generische API + Formular aus der Definition
@@ -31,7 +29,7 @@ links:
 - [x] Eigene Domain je Server `<server>.qube.<domain>` (Wildcard-DNS) + Port, Web-Spiele per Traefik mit HTTPS
 - [x] Traefik im Compose mit Let's Encrypt (DNS-01, Wildcard-Zertifikat), Web-UI unter `qube.<domain>`
 - [x] Test lokal im LXC unter `*.qube-test.letsdrinksometea.de` (LAN)
-- [ ] Aufräumen am Ende: DNS `qube-test`/`*.qube-test`, Werkbank-Durchleitung `traefik/dynamic/qube-test.yml` (siehe ~/SETUP.md)
+- [x] Aufräumen am Ende: DNS `qube-test`/`*.qube-test`, Werkbank-Durchleitung `traefik/dynamic/qube-test.yml` (siehe ~/SETUP.md)
 - [x] Valheim/Factorio: Host-Port = Container-Port, sonst falscher Port im Serverbrowser
 
 ## Phase 3 — UI/UX (Englisch)
@@ -49,12 +47,19 @@ links:
 - [x] Automatik-Einstellungen in der UI (ohne Neuerstellen des Containers)
 
 ## Phase 5 — Ohne Portfreigabe (Companion auf VPS)
-- [ ] Idee: WireGuard-Tunnel qube → VPS, Agent auf dem VPS setzt nftables-Weiterleitungen (TCP+UDP) nach Portliste von qube
-- [ ] Offen: Portspanne an der Provider-Firewall, echte Spieler-IP (Policy-Routing) oder VPS-IP
+- [x] Entscheidung: echte Spieler-IP per DNAT + Policy-Routing (kein HAProxy: kein UDP, PROXY-Protokoll kann kaum ein Spiel)
+- [x] VPS statisch statt Agent: ganze Spanne 25000-25099 (TCP+UDP) → qube, WireGuard UDP 25100 (apps/tunnel/vps/setup.sh)
+- [x] API: QUBE_PORT_RANGE, Tunnel-Netz qube-tunnel (Web-Spiele hinter Traefik bleiben), QUBE_GAME_HOST als Adresse
+- [x] Dienst `tunnel` (Compose-Profil): WireGuard + Routing-Regeln, räumt beim Stoppen ab
+- [x] VPS eingerichtet (wg-quick@wg-qube)
+- [x] Provider-Firewall: 25000-25100 TCP+UDP freigegeben (User)
+- [x] Ende-zu-Ende-Test (2026-12-17): Minecraft über VPS-Port, echte Spieler-IP im Log, UDP mit echter IP, Ausgang = VPS-IP
+- [x] SRV-Records (Minecraft Java ohne Port) auf QUBE_GAME_HOST, Hetzner; angelegt beim Deploy, bleibt bei Einstellungen, weg beim Löschen
+- [x] PR zaroc-dev/qube#6 offen (Review User)
 
 ## Später
-- [ ] DNS-Automatik: qube legt SRV-Records an (Minecraft ohne Port), Provider-Schnittstelle, Hetzner zuerst
+- [ ] DNS: weitere Provider (Cloudflare …); Subdomain für SRV-Spiele im Deploy-Formular wählbar (bisher aus dem Namen)
 - [ ] Modrinth als Modpack-Quelle (kein API-Key nötig)
-- [ ] Auto-Stop bei Inaktivität, Discord-Benachrichtigungen, mehrere Benutzer/Rollen
+- [ ] Discord-Benachrichtigungen, mehrere Benutzer/Rollen
 - [ ] Login: Passwort-Stärke prüfen statt nur Länge
 - [ ] Betrieb auf einem Server (VPS zu klein für Minecraft)
