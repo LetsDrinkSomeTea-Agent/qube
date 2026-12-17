@@ -5,6 +5,10 @@ import { ContainerService, docker } from '../../modules/container/service';
 import type { ContainerModel } from '../../modules/container/model';
 import { protocolsOf } from '../../games/ports';
 import type { PortSpec, Protocol } from '../../games/types';
+import { getSavedTunnel, type ActiveTunnel } from '../../modules/tunnel/store';
+import { parsePortRange, type PortRange } from './range';
+
+export { parsePortRange, type PortRange };
 
 const TEST_IMAGE = 'busybox';
 const SEARCH_RANGE = 1000;
@@ -13,28 +17,12 @@ const MAX_PORT = 65535;
 /** Host ports as '<port>/<protocol>', e.g. '25565/tcp'. */
 export type ReservedPorts = Set<string>;
 
-/** Inclusive span of host ports servers may use (QUBE_PORT_RANGE), e.g. the ports a tunnel forwards. */
-export interface PortRange {
-  from: number;
-  to: number;
-}
-
-/** Parses 'FROM-TO' (inclusive); empty means no limit. Throws on anything else, a typo must not go unnoticed. */
-export function parsePortRange(value: string | undefined): PortRange | null {
-  if (!value?.trim()) return null;
-  const match = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(value);
-  const from = Number(match?.[1]);
-  const to = Number(match?.[2]);
-  if (!match || from < 1 || to > MAX_PORT || from > to) {
-    throw new Error(`QUBE_PORT_RANGE must look like 25000-25099, got '${value}'`);
-  }
-  return { from, to };
-}
-
+/** The range of the saved tunnel code, else QUBE_PORT_RANGE; null = no limit. */
 export function getPortRange(
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = process.env,
+  saved: ActiveTunnel | null = getSavedTunnel()
 ): PortRange | null {
-  return parsePortRange(env.QUBE_PORT_RANGE);
+  return saved?.connection.portRange ?? parsePortRange(env.QUBE_PORT_RANGE);
 }
 
 /** Where the search starts: the wished port when the range allows it, else the start of the range. */

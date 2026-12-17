@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { findFreePortRange, parsePortRange, searchStart } from '.';
+import { savedTunnel } from '../../modules/tunnel/fixture';
+import { findFreePortRange, getPortRange, parsePortRange, searchStart } from '.';
 
 const find = (params: {
   from: number;
@@ -80,5 +81,14 @@ describe('port range (QUBE_PORT_RANGE)', () => {
     expect(find({ from: 25098, to: 25099, count: 2 })).toBe(25098);
     expect(find({ from: 25099, to: 25099, count: 2 })).toBeNull();
     expect(find({ from: 25098, to: 25099, reserved: ['25098/tcp', '25099/tcp'] })).toBeNull();
+  });
+});
+
+describe('getPortRange', () => {
+  test('the saved tunnel code wins over QUBE_PORT_RANGE', () => {
+    const env = { QUBE_PORT_RANGE: '30000-30009' };
+    expect(getPortRange(env, savedTunnel())).toEqual({ from: 25000, to: 25099 });
+    expect(getPortRange(env, null)).toEqual({ from: 30000, to: 30009 });
+    expect(getPortRange({}, null)).toBeNull();
   });
 });

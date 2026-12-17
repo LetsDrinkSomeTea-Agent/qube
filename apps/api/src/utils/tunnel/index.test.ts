@@ -1,25 +1,36 @@
 import { describe, expect, test } from 'bun:test';
-import { DEFAULT_TUNNEL_SUBNET, networkForServer, readTunnelConfig } from '.';
+import { savedTunnel } from '../../modules/tunnel/fixture';
+import { DEFAULT_TUNNEL_SUBNET, effectiveGameHost, networkForServer, readTunnelConfig } from '.';
 
 describe('readTunnelConfig', () => {
-  test('off without an endpoint', () => {
-    expect(readTunnelConfig({})).toBeNull();
-    expect(readTunnelConfig({ QUBE_TUNNEL_SUBNET: '10.1.0.0/24' })).toBeNull();
+  test('off without a saved tunnel', () => {
+    expect(readTunnelConfig({}, null)).toBeNull();
+    expect(readTunnelConfig({ QUBE_TUNNEL_SUBNET: '10.1.0.0/24' }, null)).toBeNull();
   });
 
   test('defaults for network and subnet', () => {
-    expect(readTunnelConfig({ QUBE_TUNNEL_ENDPOINT: 'vps.example.org:25100' })).toEqual({
+    expect(readTunnelConfig({}, savedTunnel())).toEqual({
       network: 'qube-tunnel',
       subnet: DEFAULT_TUNNEL_SUBNET,
     });
   });
 
-  test('rejects a bad subnet', () => {
-    const env = { QUBE_TUNNEL_ENDPOINT: 'vps:25100' };
-    expect(() => readTunnelConfig({ ...env, QUBE_TUNNEL_SUBNET: '172.31.77.0' })).toThrow();
-    expect(() => readTunnelConfig({ ...env, QUBE_TUNNEL_SUBNET: '300.1.1.0/24' })).toThrow();
-    expect(readTunnelConfig({ ...env, QUBE_TUNNEL_SUBNET: '10.9.0.0/16' })?.subnet).toBe(
+  test('rejects a bad subnet, also while off', () => {
+    for (const saved of [savedTunnel(), null]) {
+      expect(() => readTunnelConfig({ QUBE_TUNNEL_SUBNET: '172.31.77.0' }, saved)).toThrow();
+      expect(() => readTunnelConfig({ QUBE_TUNNEL_SUBNET: '300.1.1.0/24' }, saved)).toThrow();
+    }
+    expect(readTunnelConfig({ QUBE_TUNNEL_SUBNET: '10.9.0.0/16' }, savedTunnel())?.subnet).toBe(
       '10.9.0.0/16'
+    );
+  });
+});
+
+describe('effectiveGameHost', () => {
+  test('the saved game host, else the VPS host', () => {
+    expect(effectiveGameHost(savedTunnel())).toBe('vps.example.org');
+    expect(effectiveGameHost(savedTunnel({ gameHost: 'play.example.org' }))).toBe(
+      'play.example.org'
     );
   });
 });

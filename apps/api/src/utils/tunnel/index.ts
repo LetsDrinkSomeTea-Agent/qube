@@ -1,3 +1,5 @@
+import { getSavedTunnel, type ActiveTunnel } from '../../modules/tunnel/store';
+
 type Env = Record<string, string | undefined>;
 
 export const DEFAULT_TUNNEL_NETWORK = 'qube-tunnel';
@@ -22,16 +24,30 @@ function isIpv4Cidr(value: string): boolean {
   return [a, b, c, d].every((octet) => octet <= 255) && bits >= 8 && bits <= 30;
 }
 
-/** On when QUBE_TUNNEL_ENDPOINT is set (the same switch as the tunnel service); throws on a bad subnet. */
-export function readTunnelConfig(env: Env = process.env): TunnelConfig | null {
-  if (!env.QUBE_TUNNEL_ENDPOINT?.trim()) return null;
+/** Docker subnet of the tunnelled servers (QUBE_TUNNEL_SUBNET); throws on a bad value. */
+export function readTunnelSubnet(env: Env = process.env): string {
   const subnet = env.QUBE_TUNNEL_SUBNET?.trim() || DEFAULT_TUNNEL_SUBNET;
   if (!isIpv4Cidr(subnet)) {
     throw new Error(
       `QUBE_TUNNEL_SUBNET must be an IPv4 CIDR like ${DEFAULT_TUNNEL_SUBNET}, got '${subnet}'`
     );
   }
+  return subnet;
+}
+
+/** On when a connection code is saved (web UI); throws on a bad subnet even when off. */
+export function readTunnelConfig(
+  env: Env = process.env,
+  saved: ActiveTunnel | null = getSavedTunnel()
+): TunnelConfig | null {
+  const subnet = readTunnelSubnet(env);
+  if (!saved) return null;
   return { network: env.QUBE_TUNNEL_NETWORK?.trim() || DEFAULT_TUNNEL_NETWORK, subnet };
+}
+
+/** Host players type in: the saved game host, else the VPS host of the connection code. */
+export function effectiveGameHost(saved: ActiveTunnel): string {
+  return saved.gameHost || saved.connection.host;
 }
 
 /**

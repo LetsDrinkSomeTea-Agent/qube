@@ -1,4 +1,10 @@
-import { IconLayoutDashboard, IconRocket, IconServer, type Icon } from '@tabler/icons-react';
+import {
+  IconLayoutDashboard,
+  IconRocket,
+  IconServer,
+  IconWorldUpload,
+  type Icon,
+} from '@tabler/icons-react';
 
 interface NavLink {
   href: string;
@@ -12,6 +18,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: '/', label: 'Dashboard', icon: IconLayoutDashboard },
   { href: '/browse', label: 'Deploy', icon: IconRocket, alsoActiveFor: ['/deploy'] },
   { href: '/container', label: 'Servers', icon: IconServer },
+  { href: '/tunnel', label: 'Tunnel', icon: IconWorldUpload },
 ];
 
 const isWithin = (pathname: string, base: string) =>

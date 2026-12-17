@@ -16,9 +16,12 @@ services:
       - '/var/run/docker.sock:/var/run/docker.sock'
       # Backups der Serverdaten (die API läuft selbst im Container, daher ein eigenes Volume)
       - 'qube-backups:/backups'
+      # Einstellungen aus der Weboberfläche (Tunnel-Verbindungscode inkl. privatem Schlüssel)
+      - 'qube-config:/config'
     environment:
       - NODE_ENV=production
       - QUBE_BACKUP_DIR=/backups
+      - QUBE_CONFIG_DIR=/config
       - QUBE_BACKUP_SCHEDULE
       - QUBE_BACKUP_KEEP
       - QUBE_AUTO_STOP_MINUTES
@@ -32,11 +35,12 @@ services:
       - NETWORK_NAME=qube-server-network
       # optional: Serverdaten als Host-Ordner statt Docker-Volume
       - QUBE_DATA_DIR
-      # optional: Ports nur aus dieser Spanne, Adresse für Spieler, Tunnel (apps/tunnel/README.md)
+      # optional: Ports nur aus dieser Spanne und Adresse für Spieler (ohne Tunnel);
+      # der Tunnel selbst wird in der Weboberfläche eingerichtet (apps/tunnel/README.md)
       - QUBE_PORT_RANGE
       - QUBE_GAME_HOST
-      - QUBE_TUNNEL_ENDPOINT
       - QUBE_TUNNEL_SUBNET
+      - QUBE_TUNNEL_SETUP_URL
       # optional: SRV-Records (Minecraft Java ohne Port), siehe .env.example
       - QUBE_DNS_PROVIDER
       - QUBE_DNS_ZONE
@@ -103,24 +107,6 @@ services:
       - qube-server-network
     restart: unless-stopped
 
-  # Tunnel-Companion (optional, COMPOSE_PROFILES=tunnel): WireGuard zum VPS + Routing des Tunnel-Netzes.
-  tunnel:
-    build: apps/tunnel
-    container_name: qube-tunnel
-    profiles: ['tunnel']
-    network_mode: host
-    cap_add:
-      - NET_ADMIN
-    environment:
-      - QUBE_TUNNEL_ENDPOINT
-      - QUBE_TUNNEL_PEER_PUBLIC_KEY
-      - QUBE_TUNNEL_PRIVATE_KEY
-      - QUBE_TUNNEL_SUBNET
-      - QUBE_TUNNEL_ADDRESS
-    # Beim Stoppen räumt der Dienst Schnittstelle und Regeln ab
-    stop_grace_period: 10s
-    restart: unless-stopped
-
 volumes:
   traefik-acme:
   qube-backups:
@@ -128,6 +114,10 @@ volumes:
     labels:
       # nicht 'true': das Löschen eines Servers entfernt nur Volumes mit qube.volume=true
       qube.volume: backups
+  qube-config:
+    name: qube-config
+    labels:
+      qube.volume: config
 
 networks:
   # Netzwerk der Game-Server; die API erkennt es am Label und hängt neue Server hier an

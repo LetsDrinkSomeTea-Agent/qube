@@ -15,7 +15,7 @@ export function BottomNav() {
       data-bottom-nav
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-background/80 md:hidden"
     >
-      <ul className="grid grid-cols-3">
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${NAV_LINKS.length}, 1fr)` }}>
         {NAV_LINKS.map((link) => {
           const active = isActiveLink(pathname, link);
           return (

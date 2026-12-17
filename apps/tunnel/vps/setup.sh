@@ -1,23 +1,55 @@
 #!/bin/sh
 # Richtet den VPS als Tunnel-Companion für qube ein (Debian/Ubuntu, als root):
 # WireGuard-Gegenstelle + nftables-Weiterleitung der Spielports an qube (Absender-IP bleibt erhalten).
+# Am Ende steht ein Verbindungscode (Zeile qt1_...), den man in der qube-Weboberfläche einfügt.
 #
-#   QUBE_PUBLIC_KEY=<öffentlicher Schlüssel des qube-Hosts> sh setup.sh
+#   curl -fsSL <url> | sudo sh
 #
-# Optional: PORT_RANGE=25000-25099  LISTEN_PORT=25100  WAN_IF=<automatisch>
+# Optionen als Umgebungsvariablen (funktioniert auch über die Pipe, z. B. `curl ... | sudo ROTATE=1 sh`):
+#   VPS_HOST=<IP oder Name>   Adresse für den Code (Standard: Quell-IP der Default-Route)
+#   PORT_RANGE=25000-25099    weitergeleitete Spielports (TCP+UDP)
+#   LISTEN_PORT=25100         WireGuard-Port (UDP)
+#   WAN_IF=<Schnittstelle>    Standard: Schnittstelle der Default-Route
+#   ROTATE=1                  neuen Schlüssel für qube erzeugen (alter Code wird ungültig); auch `sh setup.sh --rotate`
+#
+# Erneutes Ausführen ändert nichts am Code: die Schlüssel bleiben, es werden nur Regeln erneuert.
 # Die Ports müssen in einer Provider-Firewall freigegeben sein (PORT_RANGE TCP+UDP, LISTEN_PORT UDP).
-# Entfernen: systemctl disable --now wg-quick@wg-qube; rm /etc/wireguard/wg-qube.conf /etc/wireguard/qube-*
+# Entfernen: systemctl disable --now wg-quick@wg-qube; rm /etc/wireguard/wg-qube.conf /etc/wireguard/qube*
 set -eu
 
-: "${QUBE_PUBLIC_KEY:?QUBE_PUBLIC_KEY setzen (wg pubkey des qube-Hosts)}"
+fail() { echo "qube-setup: $*" >&2; exit 1; }
+
+for arg in "$@"; do
+  case "$arg" in
+    --rotate) ROTATE=1 ;;
+    *) fail "unbekannte Option '$arg' (möglich: --rotate)" ;;
+  esac
+done
+
 PORT_RANGE=${PORT_RANGE:-25000-25099}
 LISTEN_PORT=${LISTEN_PORT:-25100}
+ROTATE=${ROTATE:-}
 WAN_IF=${WAN_IF:-$(ip -4 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1); exit}')}
-[ -n "$WAN_IF" ] || { echo "WAN_IF nicht erkannt, bitte setzen" >&2; exit 1; }
+VPS_HOST=${VPS_HOST:-$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1); exit}')}
 
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q wireguard-tools nftables >/dev/null
+[ "$(id -u)" = 0 ] || fail "bitte als root ausführen (sudo)"
+[ -n "$WAN_IF" ] || fail "WAN_IF nicht erkannt, bitte setzen"
+[ -n "$VPS_HOST" ] || fail "Adresse des VPS nicht erkannt, bitte VPS_HOST setzen"
+case "$VPS_HOST" in *[!A-Za-z0-9.-]*) fail "VPS_HOST '$VPS_HOST' ist keine IP und kein Hostname" ;; esac
+case "$PORT_RANGE" in [0-9]*-[0-9]*) ;; *) fail "PORT_RANGE muss wie 25000-25099 aussehen" ;; esac
+case "$LISTEN_PORT" in ''|*[!0-9]*) fail "LISTEN_PORT muss eine Zahl sein" ;; esac
+
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q wireguard-tools nftables >/dev/null </dev/null
 umask 077
+mkdir -p /etc/wireguard
+# qube.key gehört dem VPS, qube-peer.key ist der private Schlüssel für qube (steht im Code)
 [ -f /etc/wireguard/qube.key ] || wg genkey > /etc/wireguard/qube.key
+if [ -n "$ROTATE" ] || [ ! -f /etc/wireguard/qube-peer.key ]; then
+  wg genkey > /etc/wireguard/qube-peer.key
+fi
+VPS_PUBLIC=$(wg pubkey < /etc/wireguard/qube.key)
+QUBE_PRIVATE=$(cat /etc/wireguard/qube-peer.key)
+QUBE_PUBLIC=$(wg pubkey < /etc/wireguard/qube-peer.key)
 
 cat > /etc/wireguard/qube-nat.nft <<NFT
 # qube Tunnel-Companion: Spielports unverändert (echte Spieler-IP) in den Tunnel,
@@ -49,13 +81,24 @@ PostUp = wg set %i private-key /etc/wireguard/qube.key; sysctl -q -w net.ipv4.ip
 PreDown = nft delete table ip qube
 
 [Peer]
-PublicKey = $QUBE_PUBLIC_KEY
+PublicKey = $QUBE_PUBLIC
 AllowedIPs = 10.77.0.2/32
 WG
 
-systemctl enable wg-quick@wg-qube >/dev/null 2>&1
-systemctl restart wg-quick@wg-qube
-echo "Fertig. Für die .env von qube:"
-echo "  QUBE_TUNNEL_PEER_PUBLIC_KEY=$(wg pubkey < /etc/wireguard/qube.key)"
-echo "  QUBE_TUNNEL_ENDPOINT=<IP oder Name dieses VPS>:$LISTEN_PORT"
-echo "  QUBE_PORT_RANGE=$PORT_RANGE"
+systemctl enable wg-quick@wg-qube >/dev/null 2>&1 </dev/null
+systemctl restart wg-quick@wg-qube </dev/null
+
+# Code: qt1_ + base64url(JSON); die Schlüssel enthalten nur Zeichen, die in JSON ohne Maskierung stehen dürfen
+CODE="qt1_$(printf '{"endpoint":"%s:%s","peerPublicKey":"%s","privateKey":"%s","portRange":"%s"}' \
+  "$VPS_HOST" "$LISTEN_PORT" "$VPS_PUBLIC" "$QUBE_PRIVATE" "$PORT_RANGE" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+
+[ -z "$ROTATE" ] || echo "Neuer Schlüssel für qube erzeugt: der bisherige Code ist ungültig, bitte den neuen einfügen."
+echo
+echo "Fertig. Verbindungscode (enthält den privaten Schlüssel für qube, nicht weitergeben):"
+echo
+echo "$CODE"
+echo
+echo "Im qube-Web unter Tunnel einfügen."
+echo "Firewall des VPS (beim Provider, falls vorhanden) freigeben:"
+echo "  TCP + UDP  $PORT_RANGE   (Spielports)"
+echo "  UDP        $LISTEN_PORT   (WireGuard)"
