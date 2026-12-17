@@ -19,7 +19,7 @@ Speicherlimit je Server.
 | API | `apps/api` | Bun, Elysia, dockerode – spricht über `/var/run/docker.sock` mit Docker |
 | Web | `apps/web` | Next.js 16, shadcn/ui – ruft die API nur serverseitig auf |
 | Traefik | `docker-compose.yml` | HTTPS (Let's Encrypt, DNS-01, Wildcard) für Web-UI und Web-Spiele |
-| Tunnel (optional) | `apps/tunnel` | WireGuard zum VPS + Policy-Routing; Profil `tunnel`, VPS-Seite `apps/tunnel/vps/setup.sh` |
+| Tunnel (optional) | `apps/tunnel` | WireGuard zum VPS + Policy-Routing; Container `qube-tunnel`, den die API startet; VPS-Seite `apps/tunnel/vps/setup.sh` |
 
 Jeder Server ist ein Container mit Labels `qube.server*`; seine Daten liegen in einem Docker-Volume
 `qube-data-<id>` (oder unter `QUBE_DATA_DIR`). Alle Server hängen am Netzwerk `qube-server-network`,
@@ -32,7 +32,7 @@ Firewall/am Router des Hosts offen sein. Mit Tunnel stattdessen über `<QUBE_GAM
 1. DNS: A-Records `DOMAIN` und `*.DOMAIN` auf den Host (z. B. `qube.example.org` und `*.qube.example.org`).
 2. `cp .env.example .env` und ausfüllen (Domain, Token, Passwort, Session-Secret, ACME/DNS-Provider).
 3. `docker compose up -d --build`
-4. Optional ohne Portfreigabe: [Tunnel-Companion einrichten](apps/tunnel/README.md#einrichtung).
+4. Optional ohne Portfreigabe: in der Weboberfläche unter **Tunnel** einrichten (Anleitung dort; Details in [apps/tunnel/README.md](apps/tunnel/README.md)).
 
 Weboberfläche: `https://<DOMAIN>` (Login mit `QUBE_ADMIN_USER` / `QUBE_ADMIN_PASSWORD`), lokal auch http://localhost:3000.
 API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
@@ -64,12 +64,12 @@ API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
 | `QUBE_AUTO_STOP_MINUTES` | API | Standard für „Server nach X Minuten ohne Spieler stoppen“ (5 bis 1440), leer oder `off` = aus (Standard); gilt nur für Spiele mit Spielerliste |
 | `QUBE_MAX_UPLOAD_MB` | API | größte Datei beim Wiederherstellen per Upload in MB, Standard `512` (wird im Speicher gehalten) |
 | `NETWORK_NAME` | API | Netzwerk der Server (Standard `qube-server-network`) |
-| `QUBE_PORT_RANGE` | API | Host-Ports neuer Server nur aus dieser Spanne, z. B. `25000-25099` (die Ports, die der VPS weiterleitet) |
-| `QUBE_GAME_HOST` | API | Host in den Adressen der Spiele (z. B. `play.example.org` → VPS); Vorrang vor `DOMAIN` |
-| `COMPOSE_PROFILES=tunnel` | Compose | startet den Tunnel-Dienst |
-| `QUBE_TUNNEL_ENDPOINT` | API + Tunnel | `<vps>:25100`; gesetzt = Tunnel an (Server ins Netz `qube-tunnel`) |
-| `QUBE_TUNNEL_PEER_PUBLIC_KEY` / `QUBE_TUNNEL_PRIVATE_KEY` | Tunnel | WireGuard-Schlüssel (VPS öffentlich, qube privat) |
-| `QUBE_TUNNEL_SUBNET` | API + Tunnel | Docker-Netz der getunnelten Server, Standard `172.31.77.0/24` |
+| `QUBE_PORT_RANGE` | API | Host-Ports neuer Server nur aus dieser Spanne, z. B. `25000-25099`; mit Tunnel kommt die Spanne aus dem Verbindungscode |
+| `QUBE_GAME_HOST` | API | Host in den Adressen der Spiele; Vorrang vor `DOMAIN` (mit Tunnel gilt die Angabe aus der Weboberfläche) |
+| `QUBE_CONFIG_DIR` | API | Einstellungen aus der Weboberfläche (Tunnel); Compose: Volume `qube-config` unter `/config` |
+| `QUBE_TUNNEL_SUBNET` | API | Docker-Netz der getunnelten Server, Standard `172.31.77.0/24` |
+| `QUBE_TUNNEL_SETUP_URL` | API | Adresse des VPS-Skripts im angezeigten Befehl (Standard: dieses Repo, Branch master) |
+| `QUBE_TUNNEL_IMAGE` | API | nur falls die API ihr eigenes Image nicht findet: Image für den Container `qube-tunnel` |
 | `QUBE_DNS_PROVIDER`, `QUBE_DNS_ZONE` | API | SRV-Records (Minecraft Java ohne Port): `hetzner` + Zone, nutzt `HETZNER_API_TOKEN`; `QUBE_GAME_HOST` muss ein Hostname sein |
 | `PORT` | API | Port der API (Standard 8080) |
 

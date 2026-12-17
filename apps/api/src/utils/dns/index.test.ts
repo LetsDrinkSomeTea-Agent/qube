@@ -1,6 +1,22 @@
 import { describe, expect, test } from 'bun:test';
 import { savedTunnel } from '../../modules/tunnel/fixture';
-import { readDnsConfig, readDnsProvider, relativeRecordName, srvRecordName, srvValue } from '.';
+import {
+  pathSegment,
+  readDnsConfig,
+  readDnsProvider,
+  relativeRecordName,
+  srvRecordName,
+  srvValue,
+} from '.';
+
+describe('pathSegment', () => {
+  test('encodes what is not URL-safe, but keeps wildcard and apex literal', () => {
+    expect(pathSegment('_minecraft._tcp.survival.qube')).toBe('_minecraft._tcp.survival.qube');
+    expect(pathSegment('a/b?c')).toBe('a%2Fb%3Fc');
+    expect(pathSegment('*.qube')).toBe('*.qube');
+    expect(pathSegment('@')).toBe('@');
+  });
+});
 
 describe('readDnsConfig', () => {
   const full = {

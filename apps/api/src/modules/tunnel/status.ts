@@ -6,6 +6,7 @@ const HANDSHAKE_FRESH_S = 180;
 /** A new container gets this long to complete its first handshake. */
 const STARTING_GRACE_S = 30;
 const LOG_LINES = 5;
+// Points to the upstream repo's master: the script only exists there once this branch is merged.
 const DEFAULT_SETUP_URL =
   'https://raw.githubusercontent.com/zaroc-dev/qube/master/apps/tunnel/vps/setup.sh';
 

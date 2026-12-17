@@ -82,6 +82,10 @@ export function srvValue(port: number, target: string): string {
   return `0 5 ${port} ${target}.`;
 }
 
+/** Record name for the URL path; the Hetzner API wants `*` (wildcard) and `@` (apex) literally, not as %2A / %40. */
+export const pathSegment = (name: string) =>
+  encodeURIComponent(name).replaceAll('%2A', '*').replaceAll('%40', '@');
+
 async function hetznerRequest(config: DnsProvider, method: string, path: string, body?: unknown) {
   const response = await fetch(`${HETZNER_API}/zones/${encodeURIComponent(config.zone)}${path}`, {
     method,
@@ -117,7 +121,7 @@ async function setRecord(
     const set = await hetznerRequest(
       config,
       'POST',
-      `/rrsets/${name}/${type}/actions/set_records`,
+      `/rrsets/${pathSegment(name)}/${type}/actions/set_records`,
       {
         records,
       }
@@ -130,7 +134,7 @@ async function setRecord(
 
 /** Removes the record set; an already missing one is fine. */
 async function deleteRecord(config: DnsProvider, name: string, type: RecordType): Promise<void> {
-  const deleted = await hetznerRequest(config, 'DELETE', `/rrsets/${name}/${type}`);
+  const deleted = await hetznerRequest(config, 'DELETE', `/rrsets/${pathSegment(name)}/${type}`);
   if (!deleted.ok && deleted.status !== 404) {
     throw new Error(`DNS: deleting ${type} ${name} failed (${deleted.status} ${deleted.message})`);
   }

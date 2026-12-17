@@ -21,6 +21,19 @@ describe('normalizeConnectionCode', () => {
     expect(normalizeConnectionCode(output)).toBe('qt1_abc123');
   });
 
+  test('joins a hard-wrapped code', () => {
+    expect(normalizeConnectionCode('qt1_abc123\n  def-456_\r\nghi=\n')).toBe(
+      'qt1_abc123def-456_ghi='
+    );
+    expect(normalizeConnectionCode('Code:\n  qt1_abc\n  def\n\nPaste it into qube.')).toBe(
+      'qt1_abcdef'
+    );
+  });
+
+  test('stops at a line with more than the code', () => {
+    expect(normalizeConnectionCode('qt1_abc\nPaste it into qube')).toBe('qt1_abc');
+  });
+
   test('passes unknown text through trimmed, so the API can reject it', () => {
     expect(normalizeConnectionCode('  nonsense ')).toBe('nonsense');
   });

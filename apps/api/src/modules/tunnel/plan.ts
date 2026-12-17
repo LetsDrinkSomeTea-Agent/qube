@@ -1,14 +1,27 @@
 import { isIpv4, relativeRecordName } from '../../utils/dns';
 import type { ConnectionCode } from '../../utils/tunnel/code';
 
-const HOST_NAME = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const MAX_HOST_LENGTH = 253;
+
+/** DNS host name: dot-separated labels of 1-63 letters, digits and inner dashes, 253 characters at most. */
+function isHostName(host: string): boolean {
+  return (
+    host.length <= MAX_HOST_LENGTH &&
+    host
+      .toLowerCase()
+      .split('.')
+      .every((l) => LABEL.test(l))
+  );
+}
+
 const AUTO_HOST_LABEL = 'play';
 
 /** The game host typed into the form: null for empty; throws on something that is not a host name. */
 export function parseGameHost(input: string | null | undefined): string | null {
   const host = input?.trim().replace(/\.$/, '');
   if (!host) return null;
-  if (!HOST_NAME.test(host)) {
+  if (!isHostName(host)) {
     throw new Error(`Game host '${host}' is not a host name (e.g. play.example.org)`);
   }
   return host.toLowerCase();

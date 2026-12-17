@@ -17,9 +17,21 @@ describe('parseGameHost', () => {
       'play.example.org:25565',
       'https://play.example.org',
       '-a.org',
+      'a-.org',
+      'play..example.org',
+      '.example.org',
+      `${'a'.repeat(64)}.org`,
+      `${'a.'.repeat(130)}org`,
     ]) {
       expect(() => parseGameHost(bad)).toThrow('not a host name');
     }
+  });
+});
+
+describe('parseGameHost, valid limits', () => {
+  test('accepts 63-character labels and inner dashes', () => {
+    expect(parseGameHost(`${'a'.repeat(63)}.org`)).toBe(`${'a'.repeat(63)}.org`);
+    expect(parseGameHost('my-play.example.org')).toBe('my-play.example.org');
   });
 });
 

@@ -9,7 +9,7 @@ import { Readable } from 'node:stream';
 import { getGame } from '../../games';
 import { containerPortOf, planPortSpecs, protocolsOf } from '../../games/ports';
 import { buildAddress, getConnectionHost, serverDomainOf, SRV_LABEL } from '../../utils/connection';
-import { DnsService, readDnsConfig } from '../../utils/dns';
+import { DnsService, readDnsProvider } from '../../utils/dns';
 import { networkForServer, readTunnelConfig, type TunnelConfig } from '../../utils/tunnel';
 import type { PortMapping } from '../../utils/connection';
 import { createLogLineDecoder, demuxDockerStream } from '../../utils/docker-stream';
@@ -504,10 +504,11 @@ export class ContainerService {
   /** Best effort: a record left behind only points to a free port, deleting the server must not fail. */
   private static async removeSrvRecord(labels: Record<string, string>) {
     const name = labels[SRV_LABEL];
-    const dns = name ? readDnsConfig() : null;
-    if (!name || !dns) return;
+    if (!name) return;
     try {
-      await DnsService.deleteSrv(dns, name);
+      // Only the provider is needed: the record goes whether or not there is a game host now.
+      const dns = readDnsProvider();
+      if (dns) await DnsService.deleteSrv(dns, name);
     } catch (err) {
       console.warn(`${describeDnsError(err)}; remove it by hand`);
     }

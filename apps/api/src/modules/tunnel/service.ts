@@ -1,9 +1,9 @@
 import { status } from 'elysia';
-import { DnsService, readDnsProvider, type DnsProvider } from '../../utils/dns';
-import { getRootDomain } from '../../utils/connection';
+import { DnsService, isIpv4, readDnsProvider, type DnsProvider } from '../../utils/dns';
+import { getRootDomain, SRV_LABEL } from '../../utils/connection';
 import { effectiveGameHost, readTunnelConfig, readTunnelSubnet } from '../../utils/tunnel';
 import { decodeConnectionCode } from '../../utils/tunnel/code';
-import { NetworkService } from '../container/service';
+import { docker, NetworkService } from '../container/service';
 import type { TunnelModel } from './model';
 import { parseGameHost, planGameHost } from './plan';
 import {
@@ -14,6 +14,7 @@ import {
   readSidecarLog,
   removeSidecar,
 } from './sidecar';
+import { planSrvRetarget, srvServerOf, srvTargetOf, type SrvServer } from './srv-retarget';
 import {
   findServersOutside,
   tunnelState,
@@ -71,6 +72,73 @@ async function deleteRecord(provider: DnsProvider | null, name: string | null): 
   } catch (error) {
     console.warn(`DNS: A record ${name} was not removed, delete it by hand: ${messageOf(error)}`);
   }
+}
+
+/** Puts the A record back as it was before a failed save: the old address, or gone if it is new. */
+async function restoreRecord(
+  provider: DnsProvider,
+  record: { name: string },
+  previous: ActiveTunnel | null
+): Promise<void> {
+  try {
+    if (previous?.dnsRecord === record.name && isIpv4(previous.connection.host)) {
+      await DnsService.setA(provider, record.name, previous.connection.host);
+    } else {
+      await DnsService.deleteA(provider, record.name);
+    }
+  } catch (error) {
+    console.warn(`DNS: A record ${record.name} could not be rolled back: ${messageOf(error)}`);
+  }
+}
+
+async function listSrvServers(): Promise<SrvServer[]> {
+  const containers = await docker.listContainers({ all: true, filters: { label: [SRV_LABEL] } });
+  return containers.flatMap((c) => {
+    const server = srvServerOf(c.Labels ?? {});
+    return server ? [server] : [];
+  });
+}
+
+/**
+ * Points the SRV records of all servers to the new game host (same ports); without a usable host
+ * name they are removed. Best effort per record: a stale record only costs the short address.
+ */
+async function retargetSrvRecords(provider: DnsProvider | null, host: string | null) {
+  if (!provider) return;
+  let servers: SrvServer[];
+  try {
+    servers = await listSrvServers();
+  } catch (error) {
+    console.warn(`DNS: cannot list the servers, SRV records not updated: ${messageOf(error)}`);
+    return;
+  }
+  const target = srvTargetOf(host);
+  if (!target && servers.length > 0) {
+    console.warn(`DNS: game host '${host ?? ''}' is not a host name, removing the SRV records`);
+  }
+  for (const change of planSrvRetarget(target, servers)) {
+    const { record } = change.server;
+    try {
+      if (change.kind === 'set') {
+        await DnsService.setSrv({ ...provider, target: target! }, record, change.port);
+        console.info(`DNS: SRV ${record} -> ${target}:${change.port}`);
+      } else if (change.kind === 'delete') {
+        await DnsService.deleteSrv(provider, record);
+        console.info(`DNS: removed SRV ${record}`);
+      } else {
+        console.warn(
+          `DNS: SRV ${record} left as it is, the port of '${change.server.name}' is unknown`
+        );
+      }
+    } catch (error) {
+      console.warn(`DNS: SRV ${record} was not updated, fix it by hand: ${messageOf(error)}`);
+    }
+  }
+}
+
+/** Game host without a tunnel: QUBE_GAME_HOST, else the base domain. */
+function hostWithoutTunnel(): string | null {
+  return process.env.QUBE_GAME_HOST?.trim() || getRootDomain();
 }
 
 async function readContainer(): Promise<{
@@ -191,16 +259,23 @@ export class TunnelService {
         dnsRecord: plan.record?.name ?? null,
         savedAt: new Date().toISOString(),
       };
+      let recordSet = false;
       try {
         // The network check comes first: it can fail on a subnet clash and nothing has changed yet.
         await NetworkService.ensureTunnelNetwork(
           readTunnelConfig(process.env, { ...saved, connection })!
         );
-        if (dns && plan.record) await DnsService.setA(dns, plan.record.name, plan.record.ip);
+        if (dns && plan.record) {
+          await DnsService.setA(dns, plan.record.name, plan.record.ip);
+          recordSet = true;
+        }
         await saveTunnel(readConfigDir(), saved);
       } catch (error) {
+        if (dns && plan.record && recordSet) await restoreRecord(dns, plan.record, previous);
         throw status(500, `Saving the tunnel failed: ${messageOf(error)}`);
       }
+      // The SRV records move first, the old A record may only go once nothing points to it.
+      await retargetSrvRecords(dns, effectiveGameHost(getSavedTunnel()!));
       if (previous?.dnsRecord && previous.dnsRecord !== saved.dnsRecord) {
         await deleteRecord(dns, previous.dnsRecord);
       }
@@ -217,12 +292,15 @@ export class TunnelService {
       } catch (error) {
         throw status(500, `Stopping the tunnel container failed: ${messageOf(error)}`);
       }
-      await deleteRecord(readDnsProvider(), getSavedTunnel()?.dnsRecord ?? null);
+      const dns = readDnsProvider();
+      const dnsRecord = getSavedTunnel()?.dnsRecord ?? null;
       try {
         await removeSavedTunnel(readConfigDir());
       } catch (error) {
         throw status(500, `Removing the saved tunnel failed: ${messageOf(error)}`);
       }
+      await retargetSrvRecords(dns, hostWithoutTunnel());
+      await deleteRecord(dns, dnsRecord);
       setupError = null;
     });
     return this.get();

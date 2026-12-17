@@ -5,12 +5,17 @@ import type { OutsideReason, TunnelState } from '@/types/tunnel';
 export const DEFAULT_FORWARDED_PORTS = '25000-25099';
 export const DEFAULT_WIREGUARD_PORT = 25100;
 
-const CONNECTION_CODE = /qt1_[^\s"'`]+/;
+/**
+ * `qt1_` und der Rest der Zeile, danach Zeilen, die nur aus base64url-Zeichen bestehen (ein hart
+ * umbrochener Code). Eine Leerzeile oder Text mit Leerzeichen beendet den Code.
+ */
+const CONNECTION_CODE = /qt1_[^\s"'`]*(?:[ \t]*\r?\n[ \t]*[\w=-]+(?=[ \t]*(?:\r?\n|$)))*/;
 
-/** Zieht den Verbindungscode aus eingefügtem Text (Skript-Ausgabe, Anführungszeichen, Leerraum). */
+/** Zieht den Verbindungscode aus eingefügtem Text (Skript-Ausgabe, Anführungszeichen, Leerraum, Umbrüche). */
 export function normalizeConnectionCode(raw: string): string {
   const trimmed = raw.trim();
-  return CONNECTION_CODE.exec(trimmed)?.[0] ?? trimmed;
+  const code = CONNECTION_CODE.exec(trimmed)?.[0];
+  return code ? code.replace(/\s+/g, '') : trimmed;
 }
 
 /** Leeres Feld heißt: Standard (null). */
