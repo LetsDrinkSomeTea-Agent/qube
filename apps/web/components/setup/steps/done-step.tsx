@@ -24,7 +24,11 @@ export function DoneStep({ status, finishing, onFinish }: DoneStepProps) {
           : `${open} ${open === 1 ? 'item needs' : 'items need'} your attention.`
       }
     >
-      <CheckList checks={status.checks} names={Object.keys(status.checks) as CheckName[]} />
+      <CheckList
+        checks={status.checks}
+        names={Object.keys(status.checks) as CheckName[]}
+        showHelp={false}
+      />
       <Hint>
         You can come back to this guide any time with the &quot;Setup guide&quot; link on the
         dashboard.

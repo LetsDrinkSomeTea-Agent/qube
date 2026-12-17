@@ -5,6 +5,7 @@ const base: SetupInput = {
   saved: { reachability: null, completedAt: null },
   domain: null,
   traefikActive: false,
+  traefikEnabled: false,
   dns: null,
   curseforgeKeySet: false,
   tunnelState: null,
@@ -60,7 +61,10 @@ describe('buildSetupStatus', () => {
     const active = checks({ traefikActive: true, domain: 'qube.example.org' }).https;
     expect(active.state).toBe('ok');
     expect(active.detail).toContain('qube.example.org');
-    expect(checks({}).https.state).toBe('optional');
+    const off = checks({}).https;
+    expect(off.state).toBe('optional');
+    expect(off.detail).toContain('TRAEFIK_ENABLED is not true');
+    expect(checks({ traefikEnabled: true }).https.detail).toContain('DOMAIN is not set');
   });
 
   test('dns', () => {

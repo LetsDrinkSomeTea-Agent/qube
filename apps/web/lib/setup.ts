@@ -36,6 +36,7 @@ export const APPLY_COMMAND = 'docker compose up -d';
 export const ENV_SNIPPETS = {
   domain: 'DOMAIN=qube.example.org',
   https: [
+    'TRAEFIK_ENABLED=true',
     'DOMAIN=qube.example.org',
     'ACME_EMAIL=admin@example.org',
     'ACME_DNS_PROVIDER=hetzner',
@@ -53,7 +54,7 @@ interface CheckHelp {
   snippet?: string;
 }
 
-/** Was bei `action` zu tun ist, soweit der Check keinen eigenen Schritt mit Erklärung hat. */
+/** Was bei `action`/`optional` zu tun ist, soweit der Check keinen eigenen Schritt mit Erklärung hat. */
 export const CHECK_HELP: Partial<Record<CheckName, CheckHelp>> = {
   docker: {
     text: 'qube needs the Docker socket. Make sure the Docker daemon is running and that docker-compose.yml mounts /var/run/docker.sock into the api service.',
@@ -63,7 +64,7 @@ export const CHECK_HELP: Partial<Record<CheckName, CheckHelp>> = {
     snippet: ENV_SNIPPETS.domain,
   },
   https: {
-    text: "HTTPS needs DOMAIN and a Let's Encrypt DNS provider in the .env file. Set TRAEFIK_ENABLED=true if it is switched off.",
+    text: "qube serves the web UI and web games over HTTPS through its bundled Traefik with a Let's Encrypt wildcard certificate. It needs DNS A records for DOMAIN and *.DOMAIN pointing to this host, ports 80 and 443 reachable, and a DNS provider for the certificate. Set these lines in .env:",
     snippet: ENV_SNIPPETS.https,
   },
 };

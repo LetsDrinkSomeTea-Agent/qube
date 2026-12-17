@@ -30,15 +30,18 @@ export function CheckIcon({ state }: { state: CheckState }) {
 interface CheckListProps {
   checks: SetupChecks;
   names: CheckName[];
+  /** false: only status and detail (summaries). */
+  showHelp?: boolean;
 }
 
-/** Zeilen mit Status und Detail; bei `action` die Anleitung aus CHECK_HELP. */
-export function CheckList({ checks, names }: CheckListProps) {
+/** Zeilen mit Status und Detail; bei allem außer `ok`/`off` die Anleitung aus CHECK_HELP, falls es eine gibt. */
+export function CheckList({ checks, names, showHelp = true }: CheckListProps) {
   return (
     <ul className="flex flex-col gap-3">
       {names.map((name) => {
         const { state, detail } = checks[name];
-        const help = state === 'action' ? CHECK_HELP[name] : undefined;
+        const needsHelp = showHelp && (state === 'action' || state === 'optional');
+        const help = needsHelp ? CHECK_HELP[name] : undefined;
         return (
           <li key={name} className="flex flex-col gap-2">
             <div className="flex items-start gap-3">

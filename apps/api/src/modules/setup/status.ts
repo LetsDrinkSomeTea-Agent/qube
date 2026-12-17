@@ -11,6 +11,8 @@ export interface SetupInput {
   /** DOMAIN. */
   domain: string | null;
   traefikActive: boolean;
+  /** TRAEFIK_ENABLED=true; with DOMAIN it makes traefikActive. */
+  traefikEnabled: boolean;
   /** Provider and zone of a complete QUBE_DNS_PROVIDER, or the error message of an incomplete one. */
   dns: { provider: string; zone: string; srvActive: boolean } | { error: string } | null;
   curseforgeKeySet: boolean;
@@ -38,12 +40,13 @@ function domainCheck({ domain }: SetupInput): Check {
   return domain ? ok(`Web UI at ${domain}`) : action('Set DOMAIN to the address of the web UI');
 }
 
-function httpsCheck({ traefikActive, domain }: SetupInput): Check {
-  return traefikActive
-    ? ok(`HTTPS via Traefik for ${domain}`)
-    : optional(
-        'Web games use host ports; the web UI runs without HTTPS unless a proxy is in front'
-      );
+const HTTPS_OFF_EFFECT =
+  'The web UI runs over plain HTTP unless a proxy of your own is in front, and web games use host ports';
+
+function httpsCheck({ traefikActive, traefikEnabled, domain }: SetupInput): Check {
+  if (traefikActive) return ok(`HTTPS via Traefik for ${domain}`);
+  const reason = traefikEnabled ? 'DOMAIN is not set' : 'TRAEFIK_ENABLED is not true';
+  return optional(`HTTPS is off because ${reason}. ${HTTPS_OFF_EFFECT}`);
 }
 
 function dnsCheck({ dns }: SetupInput): Check {

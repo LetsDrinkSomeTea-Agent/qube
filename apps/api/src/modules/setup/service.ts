@@ -62,6 +62,7 @@ export class SetupService {
       saved,
       domain: getRootDomain(),
       traefikActive: isTraefikActive(),
+      traefikEnabled: process.env.TRAEFIK_ENABLED === 'true',
       dns: readDns(),
       curseforgeKeySet: Boolean(process.env.CF_API_KEY?.trim()),
       tunnelState: tunnel?.state ?? null,

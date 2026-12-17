@@ -7,7 +7,7 @@ import type { SetupStatus } from '@/types/setup';
 const CURSEFORGE_DOCS_URL = 'https://docs.curseforge.com/rest-api/';
 
 export function ExtrasStep({ status }: { status: SetupStatus }) {
-  const { https, curseforge } = status.checks;
+  const { curseforge } = status.checks;
 
   return (
     <StepCard title="Extras" description="Nice to have, you can skip all of it.">
@@ -28,17 +28,6 @@ export function ExtrasStep({ status }: { status: SetupStatus }) {
             , then add it to <code>.env</code> in single quotes (the key contains a $) and apply it:
           </Hint>
           <CodeBlock code={ENV_SNIPPETS.curseforge} />
-          <CodeBlock code={APPLY_COMMAND} />
-        </>
-      )}
-      {https.state === 'off' && (
-        <>
-          <Hint>
-            HTTPS is switched off. To serve the web UI and web games over HTTPS, set these lines in{' '}
-            <code>.env</code> (and <code>TRAEFIK_ENABLED=true</code> if you disabled it) and apply
-            them:
-          </Hint>
-          <CodeBlock code={ENV_SNIPPETS.https} />
           <CodeBlock code={APPLY_COMMAND} />
         </>
       )}
