@@ -4,6 +4,7 @@ import { treaty } from '@elysiajs/eden';
 import type { app } from 'api/src/index';
 import { requireSession } from '@/lib/auth';
 import { getApiHeaders, getApiUrl } from '@/lib/config';
+import type { TunnelSaveRequest, TunnelStatus } from '@/types/tunnel';
 
 // Nicht exportiert: 'use server' erlaubt nur async-Funktionen. Jede davon ruft
 // call() auf und prüft damit die Session, bevor die API angesprochen wird.
@@ -122,3 +123,33 @@ export const updateAutomation = async (id: string, requestBody: UpdateAutomation
 /** Zurück zu den Standardwerten (löscht die Einstellungen des Servers). */
 export const resetAutomation = async (id: string) =>
   call(() => api.container({ id }).automation.delete());
+
+// Die Tunnel-Routen laufen über fetch statt treaty, damit die Web-App auch gegen eine API baut,
+// die sie noch nicht kennt (die Antwort ist als TunnelStatus typisiert).
+async function tunnelRequest(
+  method: 'GET' | 'PUT' | 'DELETE',
+  body?: TunnelSaveRequest
+): Promise<{ data: TunnelStatus | null; error: ApiFailure | null }> {
+  const response = await fetch(`${getApiUrl()}/tunnel`, {
+    method,
+    headers: { ...getApiHeaders(), ...(body && { 'Content-Type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+    cache: 'no-store',
+  });
+  if (response.ok) return { data: await response.json(), error: null };
+  const text = await response.text();
+  let value: unknown = text;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    // Klartext (z. B. "invalid connection code") bleibt, wie er ist
+  }
+  return { data: null, error: { status: response.status, value } };
+}
+
+export const getTunnel = async () => call(() => tunnelRequest('GET'));
+
+export const saveTunnel = async (requestBody: TunnelSaveRequest) =>
+  call(() => tunnelRequest('PUT', requestBody));
+
+export const disableTunnel = async () => call(() => tunnelRequest('DELETE'));

@@ -56,6 +56,7 @@ links:
 - [x] Ende-zu-Ende-Test (2026-12-17): Minecraft über VPS-Port, echte Spieler-IP im Log, UDP mit echter IP, Ausgang = VPS-IP
 - [x] SRV-Records (Minecraft Java ohne Port) auf QUBE_GAME_HOST, Hetzner; angelegt beim Deploy, bleibt bei Einstellungen, weg beim Löschen
 - [x] PR zaroc-dev/qube#6 offen (Review User)
+- [x] Einrichtung über die Weboberfläche: Verbindungscode vom VPS-Skript, Sidecar per API, Seite Tunnel (PR #7, baut auf #6 auf)
 
 ## Später
 - [ ] DNS: weitere Provider (Cloudflare …); Subdomain für SRV-Spiele im Deploy-Formular wählbar (bisher aus dem Namen)

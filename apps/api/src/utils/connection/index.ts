@@ -1,5 +1,7 @@
 import { planPortSpecs } from '../../games/ports';
 import type { AnyGame } from '../../games/types';
+import { getSavedTunnel, type ActiveTunnel } from '../../modules/tunnel/store';
+import { effectiveGameHost } from '../tunnel';
 
 export interface PortMapping {
   name: string;
@@ -20,10 +22,14 @@ export function getPublicHost(env: Record<string, string | undefined> = process.
 }
 
 /**
- * Host part of `<host>:<port>` addresses: QUBE_GAME_HOST (e.g. the tunnel VPS), else the base
- * domain itself, else the public host.
+ * Host part of `<host>:<port>` addresses: the host of the saved tunnel (game host or VPS), else
+ * QUBE_GAME_HOST, else the base domain itself, else the public host.
  */
-export function getConnectionHost(env: Record<string, string | undefined> = process.env) {
+export function getConnectionHost(
+  env: Record<string, string | undefined> = process.env,
+  saved: ActiveTunnel | null = getSavedTunnel()
+) {
+  if (saved) return effectiveGameHost(saved);
   return env.QUBE_GAME_HOST?.trim() || getRootDomain(env) || getPublicHost(env);
 }
 

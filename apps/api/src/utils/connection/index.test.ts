@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { getGame } from '../../games';
+import { savedTunnel } from '../../modules/tunnel/fixture';
 import {
   buildAddress,
   buildDomain,
@@ -34,17 +35,25 @@ describe('getPublicHost', () => {
 
 describe('getConnectionHost', () => {
   test('prefers the base domain over the public host', () => {
-    expect(getConnectionHost({ DOMAIN: 'qube.example.com', QUBE_PUBLIC_HOST: 'host.lan' })).toBe(
-      'qube.example.com'
-    );
-    expect(getConnectionHost({ QUBE_PUBLIC_HOST: 'host.lan' })).toBe('host.lan');
-    expect(getConnectionHost({})).toBe('localhost');
+    expect(
+      getConnectionHost({ DOMAIN: 'qube.example.com', QUBE_PUBLIC_HOST: 'host.lan' }, null)
+    ).toBe('qube.example.com');
+    expect(getConnectionHost({ QUBE_PUBLIC_HOST: 'host.lan' }, null)).toBe('host.lan');
+    expect(getConnectionHost({}, null)).toBe('localhost');
   });
 
   test('QUBE_GAME_HOST wins (servers behind the tunnel are reached at the VPS)', () => {
     expect(
-      getConnectionHost({ DOMAIN: 'qube.example.com', QUBE_GAME_HOST: 'play.example.com' })
+      getConnectionHost({ DOMAIN: 'qube.example.com', QUBE_GAME_HOST: 'play.example.com' }, null)
     ).toBe('play.example.com');
+  });
+
+  test('the saved tunnel wins over everything: game host, else the VPS host', () => {
+    const env = { DOMAIN: 'qube.example.com', QUBE_GAME_HOST: 'env.example.com' };
+    expect(getConnectionHost(env, savedTunnel({ gameHost: 'play.example.com' }))).toBe(
+      'play.example.com'
+    );
+    expect(getConnectionHost(env, savedTunnel())).toBe('vps.example.org');
   });
 });
 

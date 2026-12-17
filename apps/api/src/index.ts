@@ -12,11 +12,13 @@ import { games } from './modules/games';
 import { servers } from './modules/servers';
 import { settings } from './modules/settings';
 import { system } from './modules/system';
+import { tunnel } from './modules/tunnel';
+import { TunnelService } from './modules/tunnel/service';
 import { health } from './modules/health';
 import { auth, getAuthStartupState } from './utils/auth';
 import { startMinuteLoop } from './utils/minute-loop';
 import { getPortRange } from './utils/ports';
-import { readDnsConfig } from './utils/dns';
+import { readDnsConfig, readDnsProvider } from './utils/dns';
 import { readTunnelConfig } from './utils/tunnel';
 
 const DEFAULT_PORT = 8080;
@@ -60,6 +62,10 @@ export const app = new Elysia()
             name: 'System',
             description: 'Capacity of the host and how much the servers reserve',
           },
+          {
+            name: 'Tunnel',
+            description: 'Connection to a VPS so players need no port forwarding at home',
+          },
         ],
       },
     })
@@ -71,7 +77,8 @@ export const app = new Elysia()
   .use(container)
   .use(backups)
   .use(automation)
-  .use(settings);
+  .use(settings)
+  .use(tunnel);
 
 export const GET = app.fetch;
 export const POST = app.fetch;
@@ -80,7 +87,11 @@ export const DELETE = app.fetch;
 
 const MULTIPART_OVERHEAD_BYTES = 1024 * 1024;
 
-/** The backup settings and the automation defaults; a bad environment value stops the start. */
+/**
+ * The backup settings and the automation defaults; a bad environment value stops the start.
+ * Port range, tunnel and DNS target come from the saved tunnel (see TunnelService.load), so that
+ * has to be loaded first.
+ */
 function readConfigOrExit() {
   try {
     return {
@@ -89,6 +100,7 @@ function readConfigOrExit() {
       portRange: getPortRange(),
       tunnel: readTunnelConfig(),
       dns: readDnsConfig(),
+      dnsProvider: readDnsProvider(),
     };
   } catch (error) {
     console.error(`${(error as Error).message}. Refusing to start.`);
@@ -108,7 +120,7 @@ function startAutomation({ backup, automation: defaults }: ReturnType<typeof rea
   );
 }
 
-function startServer() {
+async function startServer() {
   const authState = getAuthStartupState(process.env);
   if (authState === 'token-required') {
     console.error('QUBE_API_TOKEN must be set when NODE_ENV=production. Refusing to start.');
@@ -118,6 +130,7 @@ function startServer() {
     console.warn('QUBE_API_TOKEN is not set: the API is unauthenticated. Do not expose it.');
   }
 
+  await TunnelService.load();
   const config = readConfigOrExit();
   // Uploads for restoring a backup are the largest requests; leave room for the multipart framing.
   app.listen({
@@ -132,15 +145,19 @@ function startServer() {
     console.log(
       `SRV records in zone ${config.dns.zone} (${config.dns.provider}) -> ${config.dns.target}.`
     );
+  } else if (config.dnsProvider) {
+    console.log('DNS automation is on, SRV records stay off until the game host is a host name.');
   }
   if (config.tunnel) {
     console.log(
       `Tunnel on: game servers join '${config.tunnel.network}' (${config.tunnel.subnet}), web games behind Traefik stay.`
     );
   }
+  // Container errors are logged and shown in the tunnel status; they must not stop the API.
+  void TunnelService.reconcile();
   console.log(`Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
   console.log(`API Docs available at http://localhost:${app.server?.port}/openapi`);
 }
 
 // The web app imports `app` for its types; only a direct run (bun src/index.ts) starts the server.
-if (import.meta.main) startServer();
+if (import.meta.main) void startServer();
