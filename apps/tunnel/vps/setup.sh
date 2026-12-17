@@ -108,7 +108,9 @@ table ip qube {
     type filter hook forward priority filter; policy accept;
     tcp flags syn tcp option maxseg size set rt mtu
     ct state established,related accept
+    # Nur DNAT-Verbindungen hinein, aus dem Tunnel nur ins Internet (nicht zu anderen Diensten des VPS)
     oifname "wg-qube" ct state new ct status != dnat drop
+    iifname "wg-qube" oifname != "$WAN_IF" drop
   }
 }
 NFT
