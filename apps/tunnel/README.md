@@ -32,10 +32,15 @@ unter `<name>.<DOMAIN>` ohne Port erreichbar.
 ## Weboberfläche und Browserspiele (80/443)
 
 Auch HTTP/HTTPS läuft durch den Tunnel: `DOMAIN` und `*.DOMAIN` zeigen auf den VPS (mit DNS-Automatik legt
-qube die Einträge beim Verbinden selbst an und stellt die alten beim Trennen wieder her). Traefik von qube
+qube die Einträge beim Verbinden selbst an und stellt die alten beim Trennen wieder her). Die alten Werte stehen
+vor jeder Änderung in `QUBE_CONFIG_DIR/dns-backup.json` und bleiben dort, bis das Zurücksetzen geklappt hat
+(sonst neuer Versuch beim nächsten Start). Traefik von qube
 bekommt die Verbindungen mit echter Client-IP und holt das Zertifikat weiter per DNS-01.
 
-Das Skript wählt den Weg selbst (`WEB=auto`, fest mit `WEB=dnat|proxy|off`):
+Das Skript wählt den Weg beim ersten Lauf (`WEB=auto`, fest mit `WEB=dnat|proxy|off`) und merkt ihn sich, damit
+der Code gleich bleibt. Kommt später ein Webserver auf dem VPS dazu, `WEB=auto` erneut ausführen.
+Traefik von qube muss auf dem Host auf 80/443 lauschen (bei abweichenden `TRAEFIK_HTTP_PORT`/`TRAEFIK_HTTPS_PORT`
+die Ziele in der Proxy-Konfiguration anpassen; `dnat` geht nur mit 80/443).
 
 - **Ports 80/443 auf dem VPS frei → `dnat`:** nftables leitet sie wie die Spielports an qube weiter.
 - **Ports 80/443 auf dem VPS belegt → `proxy`:** Ein vorhandener Webserver auf dem VPS muss die Namen von qube

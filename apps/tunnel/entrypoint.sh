@@ -27,7 +27,7 @@ rules() { # $1 = add|del
     pref=$((pref + 1))
   done
   ip rule "$1" pref 1100 from "$SUBNET" lookup "$TABLE" 2>/dev/null || true
-  ip rule "$1" pref 1050 fwmark "$MARK" lookup "$TABLE" 2>/dev/null || true
+  ip rule "$1" pref 1050 fwmark "$MARK/$MARK" lookup "$TABLE" 2>/dev/null || true
 }
 
 # Antworten auf Verbindungen, die über den Tunnel hereinkamen, zurück in den Tunnel (Connmark):
@@ -35,14 +35,16 @@ rules() { # $1 = add|del
 # Verbindung aus anderen Richtungen (Antworten eines Containers) bekommen daraus die Paketmarke,
 # die ip rule 1050 in die Tunnel-Tabelle lenkt. Eingehende Pakete vom Tunnel selbst dürfen die
 # Paketmarke nicht erhalten (iifname !=), sonst würden sie zurück in den Tunnel statt zum Ziel geroutet.
+# Die Marken werden nur um die eigenen Bits ($MARK) ergänzt bzw. mit Maske verglichen, damit Marken
+# anderer Dienste (Docker, andere Regeln) weder überschrieben noch fälschlich erkannt werden.
 marking() { # $1 = add|del
   if [ "$1" = add ]; then
     nft -f - <<NFT
 table ip qube_tunnel {
   chain pre {
     type filter hook prerouting priority mangle; policy accept;
-    iifname "$IFACE" ct mark set $MARK
-    iifname != "$IFACE" ct mark $MARK meta mark set $MARK
+    iifname "$IFACE" ct mark set ct mark or $MARK
+    iifname != "$IFACE" ct mark and $MARK == $MARK meta mark set meta mark or $MARK
   }
 }
 NFT

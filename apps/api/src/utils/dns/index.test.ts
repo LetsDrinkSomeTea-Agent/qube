@@ -1,9 +1,11 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { savedTunnel } from '../../modules/tunnel/fixture';
 import {
+  DnsService,
   pathSegment,
   readDnsConfig,
   readDnsProvider,
+  recordTtl,
   recordValues,
   relativeRecordName,
   resolveIpv4,
@@ -108,6 +110,44 @@ describe('recordValues', () => {
     expect(recordValues(null)).toEqual([]);
     expect(recordValues({ rrset: {} })).toEqual([]);
     expect(recordValues({ rrset: { records: [{ comment: 'x' }] } })).toEqual([]);
+  });
+});
+
+describe('recordTtl', () => {
+  test('the TTL of a Hetzner rrset answer, null for the zone default or no answer', () => {
+    expect(recordTtl({ rrset: { ttl: 3600 } })).toBe(3600);
+    expect(recordTtl({ rrset: { ttl: null } })).toBeNull();
+    expect(recordTtl(null)).toBeNull();
+  });
+});
+
+describe('A records at the provider', () => {
+  const config = { provider: 'hetzner' as const, token: 't', zone: 'example.org' };
+  const answer = (status: number, body: unknown) =>
+    Promise.resolve(new Response(JSON.stringify(body), { status }));
+  let fetchSpy: ReturnType<typeof spyOn> | undefined;
+  afterEach(() => fetchSpy?.mockRestore());
+
+  test('setA creates the record with the given TTL, default 300', async () => {
+    const ttls: number[] = [];
+    fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(((
+      _url: unknown,
+      init?: RequestInit
+    ) => {
+      ttls.push(JSON.parse(String(init?.body)).ttl);
+      return answer(201, {});
+    }) as never);
+    await DnsService.setA(config, 'qube', '198.51.100.1', 3600);
+    await DnsService.setA(config, 'qube', ['198.51.100.1']);
+    expect(ttls).toEqual([3600, 300]);
+  });
+
+  test('getA reads values and TTL, a missing record is null', async () => {
+    fetchSpy = spyOn(globalThis, 'fetch').mockImplementationOnce((() =>
+      answer(200, { rrset: { ttl: 60, records: [{ value: '198.51.100.1' }] } })) as never);
+    expect(await DnsService.getA(config, 'qube')).toEqual({ values: ['198.51.100.1'], ttl: 60 });
+    fetchSpy.mockImplementationOnce((() => answer(404, { error: { message: 'no' } })) as never);
+    expect(await DnsService.getA(config, 'qube')).toBeNull();
   });
 });
 

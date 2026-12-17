@@ -4,13 +4,13 @@ import { getRootDomain, SRV_LABEL } from '../../utils/connection';
 import { effectiveGameHost, readTunnelConfig, readTunnelSubnet } from '../../utils/tunnel';
 import { decodeConnectionCode } from '../../utils/tunnel/code';
 import { docker, NetworkService } from '../container/service';
+import { importLegacyRecords } from './dns-backup';
 import {
+  applyDomainRequest,
   domainRecordNames,
   domainRequest,
-  planDomainRecords,
-  pointRecords,
-  releaseRecords,
   resolveVpsAddress,
+  settleBackup,
 } from './domain-records';
 import type { TunnelModel } from './model';
 import { parseGameHost, planGameHost } from './plan';
@@ -37,6 +37,7 @@ import {
   removeSavedTunnel,
   saveTunnel,
   type ActiveTunnel,
+  type RecordKey,
 } from './store';
 
 const BUSY_MESSAGE = 'The tunnel is being changed right now. Try again in a moment.';
@@ -68,6 +69,27 @@ async function applySidecar(tunnel: ActiveTunnel): Promise<void> {
   } catch (error) {
     setupError = messageOf(error);
     console.error(`Tunnel: setting up the container failed: ${setupError}`);
+  }
+}
+
+/** The zone DNS automation is configured for; empty when it is off or incomplete. */
+function configuredZone(): string {
+  try {
+    return readDnsProvider()?.zone ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Puts the backed-up A records back that are not managed (any more); see settleBackup. Runs at
+ * startup and after every save and disconnect, so a failed put back is retried.
+ */
+async function settleRecords(managed: RecordKey[]): Promise<void> {
+  try {
+    await settleBackup(readDnsProvider(), managed, readConfigDir());
+  } catch (error) {
+    console.warn(`DNS: old A records were not put back: ${messageOf(error)}`);
   }
 }
 
@@ -192,9 +214,13 @@ async function readServersOutside(tunnel: ActiveTunnel, network: string) {
 }
 
 export class TunnelService {
-  /** Startup: loads the saved tunnel (a broken file counts as not configured). */
+  /**
+   * Startup: loads the saved tunnel (a broken file counts as not configured). The backup of an
+   * old tunnel.json moves to dns-backup.json; if that fails, starting fails and nothing is lost.
+   */
   static async load(): Promise<void> {
-    await loadSavedTunnel(readConfigDir());
+    const dir = readConfigDir();
+    await loadSavedTunnel(dir, (legacy) => importLegacyRecords(dir, legacy, configuredZone()));
   }
 
   /** Startup: brings the container in line with the saved state; never throws. */
@@ -202,6 +228,7 @@ export class TunnelService {
     const tunnel = getSavedTunnel();
     try {
       await exclusively(async () => {
+        await settleRecords(tunnel?.managedRecords ?? []);
         if (tunnel) await applySidecar(tunnel);
         else await removeSidecar();
       });
@@ -266,25 +293,23 @@ export class TunnelService {
         zone: dns?.zone ?? null,
       });
       const previous = getSavedTunnel();
-      const managed = previous?.previousRecords ?? [];
+      const managed = previous?.managedRecords ?? [];
+      const dir = readConfigDir();
       const vpsAddress = body.pointDomain ? await resolveVpsAddress(connection.host) : null;
       const names = domainRecordNames(getRootDomain(), dns?.zone ?? null);
-      const domainPlan = planDomainRecords(
-        domainRequest({
-          pointDomain: body.pointDomain,
-          dnsAvailable: dns !== null,
-          web: connection.web,
-          names,
-          vpsAddress,
-        }),
-        names ?? [],
-        managed
-      );
+      const request = domainRequest({
+        pointDomain: body.pointDomain,
+        dnsAvailable: dns !== null,
+        web: connection.web,
+        names,
+        vpsAddress,
+        hasManaged: managed.length > 0,
+      });
       const draft = {
         code: body.code.replace(/\s+/g, ''),
         gameHost: plan.gameHost,
         dnsRecord: plan.record?.name ?? null,
-        previousRecords: managed,
+        managedRecords: managed,
         savedAt: new Date().toISOString(),
       };
       let recordSet = false;
@@ -298,16 +323,23 @@ export class TunnelService {
           await DnsService.setA(dns, plan.record.name, plan.record.ip);
           recordSet = true;
         }
-        const applied = await pointRecords(dns, domainPlan, vpsAddress);
+        const applied = await applyDomainRequest({
+          dns,
+          request,
+          names: names ?? [],
+          vpsAddress,
+          managed,
+          dir,
+        });
         domainUndo = applied.undo;
-        await saveTunnel(readConfigDir(), { ...draft, previousRecords: applied.managed });
+        await saveTunnel(dir, { ...draft, managedRecords: applied.managed });
       } catch (error) {
         if (dns && plan.record && recordSet) await restoreRecord(dns, plan.record, previous);
         await domainUndo();
         throw status(500, `Saving the tunnel failed: ${messageOf(error)}`);
       }
-      // Records that are no longer managed go back only once the saved state no longer lists them.
-      await releaseRecords(dns, domainPlan.release);
+      // Records that are no longer managed go back, plus any left over from earlier failures.
+      await settleRecords(getSavedTunnel()!.managedRecords);
       // The SRV records move first, the old A record may only go once nothing points to it.
       await retargetSrvRecords(dns, effectiveGameHost(getSavedTunnel()!));
       if (previous?.dnsRecord && previous.dnsRecord !== draft.dnsRecord) {
@@ -328,7 +360,6 @@ export class TunnelService {
       }
       const dns = readDnsProvider();
       const dnsRecord = getSavedTunnel()?.dnsRecord ?? null;
-      const managed = getSavedTunnel()?.previousRecords ?? [];
       try {
         await removeSavedTunnel(readConfigDir());
       } catch (error) {
@@ -336,7 +367,7 @@ export class TunnelService {
       }
       await retargetSrvRecords(dns, hostWithoutTunnel());
       await deleteRecord(dns, dnsRecord);
-      await releaseRecords(dns, managed);
+      await settleRecords([]);
       setupError = null;
     });
     return this.get();

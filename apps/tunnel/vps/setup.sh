@@ -63,8 +63,9 @@ listening_tcp() {
 }
 
 # Web-Modus: ausdrückliches WEB (außer auto) gilt, sonst der gemerkte, sonst Erkennung.
-# Nach dem Anlegen der dnat-Regel lauscht lokal nichts auf 80/443, eine Erkennung beim zweiten Lauf
-# würde fälschlich "dnat" wählen und umgekehrt – deshalb wird der Modus gemerkt.
+# Der Modus wird gemerkt, damit ein erneuter Lauf dieselbe Konfiguration erzeugt (stabiler Code)
+# statt neu zu raten. Risiko: kommt später ein Webserver auf dem VPS dazu, leitet die dnat-Regel
+# 80/443 weiter an ihm vorbei – dann einmal mit WEB=auto erneut ausführen.
 choose_web_mode() {
   mode=${WEB:-}
   [ -n "$mode" ] || mode=$(cat /etc/wireguard/qube-web 2>/dev/null || true)

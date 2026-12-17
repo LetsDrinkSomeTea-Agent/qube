@@ -7,12 +7,17 @@ const DEFAULT_DIR = './data/config';
 const FILE = 'tunnel.json';
 const FILE_MODE = 0o600;
 
+/** An A record in a DNS zone; `name` is relative to the zone, `@` for the zone itself. */
+export interface RecordKey {
+  zone: string;
+  name: string;
+}
+
 /**
- * A record that qube points to the VPS (DOMAIN, *.DOMAIN) with the addresses it had before, so
- * that disconnecting can put them back. No values = the record did not exist (delete it again).
+ * Backup format of versions that kept the old values in tunnel.json (no zone, no TTL). Only read,
+ * to move it to dns-backup.json (see loadSavedTunnel); never written any more.
  */
-export interface PreviousRecord {
-  /** Relative to the DNS zone, `@` for the zone itself. */
+export interface LegacyRecord {
   name: string;
   values: string[];
 }
@@ -24,8 +29,11 @@ export interface SavedTunnel {
   gameHost: string | null;
   /** A record created by qube for `gameHost`, relative to the DNS zone; null if none. */
   dnsRecord: string | null;
-  /** Records qube manages for DOMAIN with their backup; empty = qube does not manage any. */
-  previousRecords: PreviousRecord[];
+  /**
+   * Records qube points to the VPS for DOMAIN (the old values are in dns-backup.json, which
+   * outlives this file); empty = qube does not manage any.
+   */
+  managedRecords: RecordKey[];
   savedAt: string;
 }
 
@@ -39,7 +47,7 @@ export function readConfigDir(env: Env = process.env): string {
   return env.QUBE_CONFIG_DIR || DEFAULT_DIR;
 }
 
-function parsePreviousRecords(value: unknown): PreviousRecord[] | null {
+function parseLegacyRecords(value: unknown): LegacyRecord[] | null {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return null;
   const valid = value.every(
@@ -51,25 +59,39 @@ function parsePreviousRecords(value: unknown): PreviousRecord[] | null {
   return valid ? value.map((r) => ({ name: r.name, values: [...r.values] })) : null;
 }
 
-function parseSaved(value: unknown): SavedTunnel | null {
+function parseManagedRecords(value: unknown): RecordKey[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  const valid = value.every((r) => typeof r?.zone === 'string' && typeof r.name === 'string');
+  return valid ? value.map((r) => ({ zone: r.zone, name: r.name })) : null;
+}
+
+function parseSaved(value: unknown): { saved: SavedTunnel; legacy: LegacyRecord[] } | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { code, gameHost, dnsRecord, previousRecords, savedAt } = value as Record<string, unknown>;
+  const { code, gameHost, dnsRecord, managedRecords, previousRecords, savedAt } = value as Record<
+    string,
+    unknown
+  >;
   const optionalText = (v: unknown) => v === null || typeof v === 'string';
   if (typeof code !== 'string' || typeof savedAt !== 'string') return null;
   if (!optionalText(gameHost) || !optionalText(dnsRecord)) return null;
-  const previous = parsePreviousRecords(previousRecords);
-  if (!previous) return null;
-  return {
+  const managed = parseManagedRecords(managedRecords);
+  const legacy = parseLegacyRecords(previousRecords);
+  if (!managed || !legacy) return null;
+  const saved = {
     code,
     gameHost: gameHost ?? null,
     dnsRecord: dnsRecord ?? null,
-    previousRecords: previous,
+    managedRecords: managed,
     savedAt,
   };
+  return { saved, legacy };
 }
 
-/** The saved tunnel; null when there is none or the file is unusable (logged). */
-export async function readTunnelFile(dir: string): Promise<ActiveTunnel | null> {
+/** The saved tunnel and the old-format backup it still carries; null when there is none or the file is unusable (logged). */
+async function readTunnelFile(
+  dir: string
+): Promise<{ active: ActiveTunnel; legacy: LegacyRecord[] } | null> {
   const path = join(dir, FILE);
   let text: string;
   try {
@@ -80,8 +102,11 @@ export async function readTunnelFile(dir: string): Promise<ActiveTunnel | null> 
     return null;
   }
   try {
-    const saved = parseSaved(JSON.parse(text));
-    if (saved) return { ...saved, connection: decodeConnectionCode(saved.code) };
+    const parsed = parseSaved(JSON.parse(text));
+    if (parsed) {
+      const active = { ...parsed.saved, connection: decodeConnectionCode(parsed.saved.code) };
+      return { active, legacy: parsed.legacy };
+    }
   } catch {
     // not JSON or a bad code: handled like any other invalid content
   }
@@ -100,9 +125,33 @@ export function getSavedTunnel(): ActiveTunnel | null {
   return current;
 }
 
-/** Startup: reads the file into memory. */
-export async function loadSavedTunnel(dir: string): Promise<ActiveTunnel | null> {
-  current = await readTunnelFile(dir);
+/** Moves an old-format backup somewhere safe and returns the records it makes managed. */
+export type MigrateLegacy = (records: LegacyRecord[]) => Promise<RecordKey[]>;
+
+/**
+ * Startup: reads the file into memory. An old-format backup in it is handed to `migrate` first;
+ * only when that worked is the file rewritten without it, so a failure loses nothing (it throws
+ * and the next start tries again).
+ */
+export async function loadSavedTunnel(
+  dir: string,
+  migrate: MigrateLegacy = async () => []
+): Promise<ActiveTunnel | null> {
+  const file = await readTunnelFile(dir);
+  current = file?.active ?? null;
+  if (file && file.legacy.length > 0) {
+    const { active } = file;
+    const known = (key: RecordKey) =>
+      active.managedRecords.some((r) => r.zone === key.zone && r.name === key.name);
+    const migrated = (await migrate(file.legacy)).filter((key) => !known(key));
+    current = await saveTunnel(dir, {
+      code: active.code,
+      gameHost: active.gameHost,
+      dnsRecord: active.dnsRecord,
+      managedRecords: [...active.managedRecords, ...migrated],
+      savedAt: active.savedAt,
+    });
+  }
   return current;
 }
 

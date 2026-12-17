@@ -47,7 +47,7 @@ export function webFields(
 ): Pick<TunnelModel.status, 'web' | 'domainRecords'> {
   return {
     web: tunnel?.connection.web ?? null,
-    domainRecords: tunnel?.previousRecords.map((record) => record.name) ?? [],
+    domainRecords: tunnel?.managedRecords.map((record) => record.name) ?? [],
   };
 }
 

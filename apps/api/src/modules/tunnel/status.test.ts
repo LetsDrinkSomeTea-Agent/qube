@@ -169,9 +169,9 @@ describe('webFields', () => {
     expect(webFields(savedTunnel())).toEqual({ web: 'off', domainRecords: [] });
     const tunnel = savedTunnel({
       web: 'dnat',
-      previousRecords: [
-        { name: 'qube-test', values: ['198.51.100.1'] },
-        { name: '*.qube-test', values: [] },
+      managedRecords: [
+        { zone: 'example.org', name: 'qube-test' },
+        { zone: 'example.org', name: '*.qube-test' },
       ],
     });
     expect(webFields(tunnel)).toEqual({ web: 'dnat', domainRecords: ['qube-test', '*.qube-test'] });

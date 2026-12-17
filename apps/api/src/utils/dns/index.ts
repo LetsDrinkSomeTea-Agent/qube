@@ -139,14 +139,20 @@ async function setRecord(
   throw new Error(`DNS: creating ${type} ${name} failed (${created.status} ${created.message})`);
 }
 
-/** Values of the record set; null when there is none. */
+/** A record set as read: its values and TTL (null = the zone default). */
+export interface RecordSet {
+  values: string[];
+  ttl: number | null;
+}
+
+/** The record set; null when there is none. */
 async function readRecord(
   config: DnsProvider,
   name: string,
   type: RecordType
-): Promise<string[] | null> {
+): Promise<RecordSet | null> {
   const response = await hetznerRequest(config, 'GET', `/rrsets/${pathSegment(name)}/${type}`);
-  if (response.ok) return recordValues(response.body);
+  if (response.ok) return { values: recordValues(response.body), ttl: recordTtl(response.body) };
   if (response.status === 404) return null;
   throw new Error(`DNS: reading ${type} ${name} failed (${response.status} ${response.message})`);
 }
@@ -155,6 +161,12 @@ async function readRecord(
 export function recordValues(body: unknown): string[] {
   const records = (body as { rrset?: { records?: { value?: unknown }[] } } | null)?.rrset?.records;
   return (records ?? []).flatMap((r) => (typeof r.value === 'string' ? [r.value] : []));
+}
+
+/** The TTL of a Hetzner `{ rrset: { ttl } }` answer; null when it has none (zone default). */
+export function recordTtl(body: unknown): number | null {
+  const ttl = (body as { rrset?: { ttl?: unknown } } | null)?.rrset?.ttl;
+  return typeof ttl === 'number' ? ttl : null;
 }
 
 /** Removes the record set; an already missing one is fine. */
@@ -173,11 +185,14 @@ export const DnsService = {
   /** Removes the SRV record; an already missing record is fine. */
   deleteSrv: (config: DnsProvider, name: string) => deleteRecord(config, name, 'SRV'),
 
-  /** Creates the A record (name relative to the zone) or replaces its address(es). */
-  setA: (config: DnsProvider, name: string, ips: string | readonly string[]) =>
-    setRecord(config, { name, type: 'A', ttl: A_TTL, values: [ips].flat() }),
+  /**
+   * Creates the A record (name relative to the zone) or replaces its address(es). The TTL only
+   * applies to a newly created record, an existing one keeps its TTL.
+   */
+  setA: (config: DnsProvider, name: string, ips: string | readonly string[], ttl = A_TTL) =>
+    setRecord(config, { name, type: 'A', ttl, values: [ips].flat() }),
 
-  /** Addresses of the A record (name relative to the zone); null when there is none. */
+  /** Addresses and TTL of the A record (name relative to the zone); null when there is none. */
   getA: (config: DnsProvider, name: string) => readRecord(config, name, 'A'),
 
   /** Removes the A record; an already missing record is fine. */

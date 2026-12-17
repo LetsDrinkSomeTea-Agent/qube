@@ -1,9 +1,9 @@
 import { decodeConnectionCode, encodeConnectionCode, type WebMode } from '../../utils/tunnel/code';
 import type { ActiveTunnel } from './store';
 
-/** A saved tunnel for tests; `gameHost`, `dnsRecord`, `previousRecords`, endpoint and web mode can be overridden. */
+/** A saved tunnel for tests; `gameHost`, `dnsRecord`, `managedRecords`, endpoint and web mode can be overridden. */
 export function savedTunnel(
-  overrides: Partial<Pick<ActiveTunnel, 'gameHost' | 'dnsRecord' | 'previousRecords'>> & {
+  overrides: Partial<Pick<ActiveTunnel, 'gameHost' | 'dnsRecord' | 'managedRecords'>> & {
     endpoint?: string;
     web?: WebMode;
   } = {}
@@ -19,7 +19,7 @@ export function savedTunnel(
     code,
     gameHost: overrides.gameHost ?? null,
     dnsRecord: overrides.dnsRecord ?? null,
-    previousRecords: overrides.previousRecords ?? [],
+    managedRecords: overrides.managedRecords ?? [],
     savedAt: '2026-12-17T10:00:00.000Z',
     connection: decodeConnectionCode(code),
   };
