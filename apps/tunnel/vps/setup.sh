@@ -1,6 +1,7 @@
 #!/bin/sh
 # Richtet den VPS als Tunnel-Companion für qube ein (Debian/Ubuntu, als root):
-# WireGuard-Gegenstelle + nftables-Weiterleitung der Spielports an qube (Absender-IP bleibt erhalten).
+# WireGuard-Gegenstelle + nftables-Weiterleitung der Spielports (und optional Web 80/443) an qube
+# (Absender-IP bleibt erhalten).
 # Am Ende steht ein Verbindungscode (Zeile qt1_...), den man in der qube-Weboberfläche einfügt.
 #
 #   curl -fsSL <url> | sudo sh
@@ -12,10 +13,17 @@
 #   PORT_RANGE=25000-25099    weitergeleitete Spielports (TCP+UDP)
 #   LISTEN_PORT=25100         WireGuard-Port (UDP), außerhalb von PORT_RANGE
 #   WAN_IF=<Schnittstelle>    Standard: Schnittstelle der Default-Route
+#   WEB=auto|dnat|proxy|off   Web-Verkehr (80/443) zu qubes Traefik; Standard auto:
+#                               dnat   80/443 werden wie die Spielports weitergeleitet (nur wenn beide frei sind)
+#                               proxy  80/443 sind belegt: ein vorhandener Reverse-Proxy muss weitergeben
+#                                      (TLS-Passthrough per SNI mit PROXY-Protokoll v2, siehe apps/tunnel/README.md)
+#                               off    kein Web-Verkehr
+#                             Die Wahl wird in /etc/wireguard/qube-web gemerkt (bleibt beim erneuten Lauf stabil,
+#                             sonst ändert sich der Code); nur ein ausdrücklich gesetztes WEB ändert sie.
 #   ROTATE=1                  neuen Schlüssel für qube erzeugen (alter Code wird ungültig); auch `sh setup.sh --rotate`
 #
 # Erneutes Ausführen ändert nichts am Code: die Schlüssel bleiben, es werden nur Regeln erneuert.
-# Die Ports müssen in einer Provider-Firewall freigegeben sein (PORT_RANGE TCP+UDP, LISTEN_PORT UDP).
+# Die Ports müssen in einer Provider-Firewall freigegeben sein (PORT_RANGE TCP+UDP, LISTEN_PORT UDP, bei WEB=dnat TCP 80+443).
 # Entfernen: systemctl disable --now wg-quick@wg-qube; rm /etc/wireguard/wg-qube.conf /etc/wireguard/qube*
 #
 # Alles steht in main und wird erst in der letzten Zeile aufgerufen: bricht `curl | sh` mittendrin
@@ -37,6 +45,35 @@ is_private_ipv4() {
     100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 0 ;;
   esac
   return 1
+}
+
+# Liest `ss -Hltn`-Zeilen (Spalte 4 = lokale Adresse:Port) und ist wahr, wenn TCP 80 oder 443 belegt ist.
+web_ports_busy() {
+  awk '{ n = split($4, a, ":"); if (a[n] == "80" || a[n] == "443") found = 1 } END { exit !found }'
+}
+
+# Lauschende TCP-Sockets im Format von `ss -Hltn`; ohne ss (selten) aus /proc/net/tcp{,6}: Zustand 0A = LISTEN.
+listening_tcp() {
+  if command -v ss >/dev/null 2>&1; then
+    ss -Hltn
+  else
+    # nur die beiden Web-Ports (hex 0050 = 80, 01BB = 443), mawk kennt kein strtonum
+    awk '$4 == "0A" { port = substr($2, index($2, ":") + 1); if (port == "0050") print "LISTEN 0 0 *:80 *:*"; if (port == "01BB") print "LISTEN 0 0 *:443 *:*" }' /proc/net/tcp /proc/net/tcp6 2>/dev/null
+  fi
+}
+
+# Web-Modus: ausdrückliches WEB (außer auto) gilt, sonst der gemerkte, sonst Erkennung.
+# Nach dem Anlegen der dnat-Regel lauscht lokal nichts auf 80/443, eine Erkennung beim zweiten Lauf
+# würde fälschlich "dnat" wählen und umgekehrt – deshalb wird der Modus gemerkt.
+choose_web_mode() {
+  mode=${WEB:-}
+  [ -n "$mode" ] || mode=$(cat /etc/wireguard/qube-web 2>/dev/null || true)
+  case "$mode" in
+    dnat|proxy|off) ;;
+    ''|auto) if listening_tcp | web_ports_busy; then mode=proxy; else mode=dnat; fi ;;
+    *) fail "WEB '$mode' unbekannt (möglich: auto, dnat, proxy, off)" ;;
+  esac
+  echo "$mode"
 }
 
 check_ports() {
@@ -76,6 +113,7 @@ main() {
   [ -n "$VPS_HOST" ] || fail "Adresse des VPS nicht erkannt, bitte VPS_HOST setzen"
   case "$VPS_HOST" in *[!A-Za-z0-9.-]*) fail "VPS_HOST '$VPS_HOST' ist keine IP und kein Hostname" ;; esac
   check_ports
+  WEB_MODE=$(choose_web_mode)
 
   DEBIAN_FRONTEND=noninteractive apt-get install -y -q wireguard-tools nftables >/dev/null </dev/null
   umask 077
@@ -89,6 +127,11 @@ main() {
   QUBE_PRIVATE=$(cat /etc/wireguard/qube-peer.key)
   QUBE_PUBLIC=$(wg pubkey < /etc/wireguard/qube-peer.key)
 
+  # Web 80/443 (nur TCP, kein HTTP/3) wie die Spielports per DNAT; bei proxy/off keine Regel
+  WEB_RULE=""
+  [ "$WEB_MODE" != dnat ] || WEB_RULE="iifname \"$WAN_IF\" tcp dport { 80, 443 } dnat to 10.77.0.2"
+  printf '%s\n' "$WEB_MODE" > /etc/wireguard/qube-web
+
   # forward: policy accept, damit andere Dienste auf dem VPS (Docker, VPNs) unberührt bleiben;
   # verworfen wird nur, was neu in den Tunnel will und nicht von unseren Spielport-Regeln kommt.
   # Verkehr aus dem Tunnel heraus ist erlaubt (policy), Antworten ebenfalls (established).
@@ -99,6 +142,7 @@ table ip qube {
   chain prerouting {
     type nat hook prerouting priority dstnat;
     iifname "$WAN_IF" meta l4proto { tcp, udp } th dport $PORT_RANGE dnat to 10.77.0.2
+    $WEB_RULE
   }
   chain postrouting {
     type nat hook postrouting priority srcnat;
@@ -133,8 +177,8 @@ WG
   systemctl restart wg-quick@wg-qube </dev/null
 
   # Code: qt1_ + base64url(JSON); die Schlüssel enthalten nur Zeichen, die in JSON ohne Maskierung stehen dürfen
-  CODE="qt1_$(printf '{"endpoint":"%s:%s","peerPublicKey":"%s","privateKey":"%s","portRange":"%s"}' \
-    "$VPS_HOST" "$LISTEN_PORT" "$VPS_PUBLIC" "$QUBE_PRIVATE" "$PORT_RANGE" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+  CODE="qt1_$(printf '{"endpoint":"%s:%s","peerPublicKey":"%s","privateKey":"%s","portRange":"%s","web":"%s"}' \
+    "$VPS_HOST" "$LISTEN_PORT" "$VPS_PUBLIC" "$QUBE_PRIVATE" "$PORT_RANGE" "$WEB_MODE" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
 
   [ -z "$ROTATE" ] || echo "Neuer Schlüssel für qube erzeugt: der bisherige Code ist ungültig, bitte den neuen einfügen."
   echo
@@ -152,6 +196,15 @@ WG
   echo "Firewall des VPS (beim Provider, falls vorhanden) freigeben:"
   echo "  TCP + UDP  $PORT_RANGE   (Spielports)"
   echo "  UDP        $LISTEN_PORT   (WireGuard)"
+  [ "$WEB_MODE" != dnat ] || echo "  TCP        80, 443   (Web, Weboberfläche und Browserspiele)"
+  if [ "$WEB_MODE" = proxy ]; then
+    echo
+    echo "Web-Verkehr: TCP 80/443 sind auf diesem VPS schon belegt, daher wird er nicht automatisch weitergeleitet."
+    echo "  Der vorhandene Reverse-Proxy muss die qube-Namen weitergeben:"
+    echo "    HTTPS: TLS-Passthrough (SNI) mit PROXY-Protokoll v2 an 10.77.0.2:443"
+    echo "    HTTP:  nach Host-Header an 10.77.0.2:80"
+    echo "  Beispiele und Einzelheiten: apps/tunnel/README.md, Abschnitt 'Ports 80/443 auf dem VPS belegt'."
+  fi
 }
 
 main "$@"

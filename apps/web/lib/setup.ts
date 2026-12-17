@@ -1,6 +1,6 @@
 import type { CheckName, CheckState, SetupChecks, SetupStatus } from '@/types/setup';
 
-export type StepId = 'welcome' | 'reach' | 'dns' | 'extras' | 'server' | 'done';
+export type StepId = 'welcome' | 'reach' | 'domain' | 'dns' | 'extras' | 'server' | 'done';
 
 /** `ok`: erledigt; `action`: es gibt etwas zu tun; `optional`: nichts nötig. */
 export type StepState = 'ok' | 'action' | 'optional';
@@ -13,7 +13,8 @@ interface Step {
 export const STEPS: Step[] = [
   { id: 'welcome', title: 'System check' },
   { id: 'reach', title: 'Reach your players' },
-  { id: 'dns', title: 'Addresses & DNS' },
+  { id: 'domain', title: 'Domain & HTTPS' },
+  { id: 'dns', title: 'Automatic DNS' },
   { id: 'extras', title: 'Extras' },
   { id: 'server', title: 'First server' },
   { id: 'done', title: 'Done' },
@@ -22,6 +23,7 @@ export const STEPS: Step[] = [
 export const CHECK_LABELS: Record<CheckName, string> = {
   docker: 'Docker',
   domain: 'Domain',
+  domainDns: 'Domain DNS',
   https: 'HTTPS',
   dns: 'Automatic DNS',
   curseforge: 'CurseForge',
@@ -49,7 +51,7 @@ export const ENV_SNIPPETS = {
   curseforge: "CF_API_KEY='...'",
 } as const;
 
-interface CheckHelp {
+export interface CheckHelp {
   text: string;
   snippet?: string;
 }
@@ -88,11 +90,13 @@ function combine(states: CheckState[]): StepState {
 }
 
 const STEP_STATE: Record<StepId, (status: SetupStatus) => StepState> = {
-  welcome: ({ checks }) => combine([checks.docker.state, checks.domain.state, checks.https.state]),
+  welcome: ({ checks }) => combine([checks.docker.state]),
   reach: ({ reachability, checks }) => {
     if (reachability === null) return 'action';
     return reachability === 'tunnel' && checks.tunnel.state !== 'ok' ? 'action' : 'ok';
   },
+  domain: ({ checks }) =>
+    combine([checks.domain.state, checks.domainDns.state, checks.https.state]),
   dns: ({ checks }) => combine([checks.dns.state]),
   extras: ({ checks }) => combine([checks.curseforge.state]),
   server: ({ checks }) => combine([checks.firstServer.state]),

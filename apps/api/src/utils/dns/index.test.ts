@@ -4,7 +4,9 @@ import {
   pathSegment,
   readDnsConfig,
   readDnsProvider,
+  recordValues,
   relativeRecordName,
+  resolveIpv4,
   srvRecordName,
   srvValue,
 } from '.';
@@ -94,4 +96,34 @@ describe('srvRecordName', () => {
 
 test('srvValue points to the fully qualified target', () => {
   expect(srvValue(25001, 'play.example.org')).toBe('0 5 25001 play.example.org.');
+});
+
+describe('recordValues', () => {
+  test('reads the values of a Hetzner rrset answer', () => {
+    const body = { rrset: { records: [{ value: '198.51.100.1' }, { value: '198.51.100.2' }] } };
+    expect(recordValues(body)).toEqual(['198.51.100.1', '198.51.100.2']);
+  });
+
+  test('anything else is empty', () => {
+    expect(recordValues(null)).toEqual([]);
+    expect(recordValues({ rrset: {} })).toEqual([]);
+    expect(recordValues({ rrset: { records: [{ comment: 'x' }] } })).toEqual([]);
+  });
+});
+
+describe('resolveIpv4', () => {
+  test('the addresses of the resolver', async () => {
+    expect(await resolveIpv4('a.example.org', async () => ['198.51.100.1'])).toEqual([
+      '198.51.100.1',
+    ]);
+  });
+
+  test('an error or a timeout is no address', async () => {
+    const failing = async () => {
+      throw new Error('ENOTFOUND');
+    };
+    expect(await resolveIpv4('a.example.org', failing)).toEqual([]);
+    const hanging = () => new Promise<string[]>(() => {});
+    expect(await resolveIpv4('a.example.org', hanging, 10)).toEqual([]);
+  });
 });

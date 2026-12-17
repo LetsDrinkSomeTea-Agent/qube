@@ -1,3 +1,4 @@
+import { resolve4 } from 'node:dns/promises';
 import { getSavedTunnel, type ActiveTunnel } from '../../modules/tunnel/store';
 import { effectiveGameHost } from '../tunnel';
 
@@ -92,7 +93,13 @@ async function hetznerRequest(config: DnsProvider, method: string, path: string,
     headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (response.ok) return { ok: true as const, code: null };
+  if (response.ok) {
+    return {
+      ok: true as const,
+      code: null,
+      body: (await response.json().catch(() => null)) as unknown,
+    };
+  }
   const error = (
     (await response.json().catch(() => null)) as {
       error?: { code?: string; message?: string };
@@ -111,10 +118,10 @@ type RecordType = 'SRV' | 'A';
 /** Creates the record set or replaces its data. */
 async function setRecord(
   config: DnsProvider,
-  params: { name: string; type: RecordType; ttl: number; value: string }
+  params: { name: string; type: RecordType; ttl: number; values: readonly string[] }
 ): Promise<void> {
-  const { name, type, ttl, value } = params;
-  const records = [{ value }];
+  const { name, type, ttl, values } = params;
+  const records = values.map((value) => ({ value }));
   const created = await hetznerRequest(config, 'POST', '/rrsets', { name, type, ttl, records });
   if (created.ok) return;
   if (created.code === 'uniqueness_error') {
@@ -132,6 +139,24 @@ async function setRecord(
   throw new Error(`DNS: creating ${type} ${name} failed (${created.status} ${created.message})`);
 }
 
+/** Values of the record set; null when there is none. */
+async function readRecord(
+  config: DnsProvider,
+  name: string,
+  type: RecordType
+): Promise<string[] | null> {
+  const response = await hetznerRequest(config, 'GET', `/rrsets/${pathSegment(name)}/${type}`);
+  if (response.ok) return recordValues(response.body);
+  if (response.status === 404) return null;
+  throw new Error(`DNS: reading ${type} ${name} failed (${response.status} ${response.message})`);
+}
+
+/** The values of a Hetzner `{ rrset: { records: [{ value }] } }` answer. */
+export function recordValues(body: unknown): string[] {
+  const records = (body as { rrset?: { records?: { value?: unknown }[] } } | null)?.rrset?.records;
+  return (records ?? []).flatMap((r) => (typeof r.value === 'string' ? [r.value] : []));
+}
+
 /** Removes the record set; an already missing one is fine. */
 async function deleteRecord(config: DnsProvider, name: string, type: RecordType): Promise<void> {
   const deleted = await hetznerRequest(config, 'DELETE', `/rrsets/${pathSegment(name)}/${type}`);
@@ -143,15 +168,37 @@ async function deleteRecord(config: DnsProvider, name: string, type: RecordType)
 export const DnsService = {
   /** Creates the SRV record or replaces its data. */
   setSrv: (config: DnsConfig, name: string, port: number) =>
-    setRecord(config, { name, type: 'SRV', ttl: SRV_TTL, value: srvValue(port, config.target) }),
+    setRecord(config, { name, type: 'SRV', ttl: SRV_TTL, values: [srvValue(port, config.target)] }),
 
   /** Removes the SRV record; an already missing record is fine. */
   deleteSrv: (config: DnsProvider, name: string) => deleteRecord(config, name, 'SRV'),
 
-  /** Creates the A record (name relative to the zone) or replaces its address. */
-  setA: (config: DnsProvider, name: string, ip: string) =>
-    setRecord(config, { name, type: 'A', ttl: A_TTL, value: ip }),
+  /** Creates the A record (name relative to the zone) or replaces its address(es). */
+  setA: (config: DnsProvider, name: string, ips: string | readonly string[]) =>
+    setRecord(config, { name, type: 'A', ttl: A_TTL, values: [ips].flat() }),
+
+  /** Addresses of the A record (name relative to the zone); null when there is none. */
+  getA: (config: DnsProvider, name: string) => readRecord(config, name, 'A'),
 
   /** Removes the A record; an already missing record is fine. */
   deleteA: (config: DnsProvider, name: string) => deleteRecord(config, name, 'A'),
 };
+
+const LOOKUP_TIMEOUT_MS = 3000;
+
+/** IPv4 addresses of a host name; empty when it does not resolve (or not within the timeout). */
+export async function resolveIpv4(
+  host: string,
+  resolve: (host: string) => Promise<string[]> = resolve4,
+  timeoutMs = LOOKUP_TIMEOUT_MS
+): Promise<string[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<string[]>((done) => {
+    timer = setTimeout(() => done([]), timeoutMs);
+  });
+  try {
+    return await Promise.race([resolve(host).catch(() => []), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

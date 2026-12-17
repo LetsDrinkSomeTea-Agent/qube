@@ -20,7 +20,22 @@ describe('connection code', () => {
       peerPublicKey: KEY_A,
       privateKey: KEY_B,
       portRange: { from: 25000, to: 25099 },
+      web: 'off',
     });
+  });
+
+  test('web mode: missing (older code) is off, the three modes are kept', () => {
+    expect(decodeConnectionCode(code).web).toBe('off');
+    for (const web of ['dnat', 'proxy', 'off'] as const) {
+      expect(decodeConnectionCode(encodeConnectionCode({ ...payload, web })).web).toBe(web);
+    }
+  });
+
+  test('web mode: anything else is an error', () => {
+    for (const web of ['nginx', '', null, 1]) {
+      const bad = encodeConnectionCode({ ...payload, web } as unknown as typeof payload);
+      expect(() => decodeConnectionCode(bad)).toThrow('web must be one of dnat, proxy, off');
+    }
   });
 
   test('ignores whitespace and line breaks of a pasted code', () => {

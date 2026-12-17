@@ -9,6 +9,9 @@ const base: SetupInput = {
   dns: null,
   curseforgeKeySet: false,
   tunnelState: null,
+  tunnelWeb: null,
+  vpsAddress: null,
+  domainAddresses: [],
   dockerReachable: true,
   servers: 0,
   memoryTotalMb: 8192,
@@ -65,6 +68,99 @@ describe('buildSetupStatus', () => {
     expect(off.state).toBe('optional');
     expect(off.detail).toContain('TRAEFIK_ENABLED is not true');
     expect(checks({ traefikEnabled: true }).https.detail).toContain('DOMAIN is not set');
+  });
+
+  test('https through the tunnel is named only with web forwarding', () => {
+    const https = { traefikActive: true, domain: 'qube.example.org' };
+    const through = (tunnelWeb: SetupInput['tunnelWeb']) =>
+      checks({ ...https, ...withChoice('tunnel'), tunnelWeb }).https.detail;
+    expect(through('dnat')).toBe('HTTPS via Traefik for qube.example.org (through the tunnel)');
+    expect(through('proxy')).toContain('(through the tunnel)');
+    expect(through('off')).toBe('HTTPS via Traefik for qube.example.org');
+    expect(through(null)).toBe('HTTPS via Traefik for qube.example.org');
+    expect(checks({ ...https, ...withChoice('router'), tunnelWeb: 'dnat' }).https.detail).toBe(
+      'HTTPS via Traefik for qube.example.org'
+    );
+  });
+
+  describe('domainDns', () => {
+    const domain = 'qube.example.org';
+    const tunnel = { ...withChoice('tunnel'), domain, tunnelWeb: 'dnat' as const };
+    const vps = '203.0.113.10';
+    const domainDns = (changes: Partial<SetupInput>) => checks(changes).domainDns;
+
+    test('off without DOMAIN', () => {
+      expect(domainDns({ domainAddresses: ['203.0.113.10'] }).state).toBe('off');
+    });
+
+    test('tunnel with web: ok when the VPS is among the addresses', () => {
+      expect(
+        domainDns({ ...tunnel, vpsAddress: vps, domainAddresses: ['198.51.100.1', vps] })
+      ).toEqual({
+        state: 'ok',
+        detail: 'qube.example.org points to the VPS (203.0.113.10)',
+      });
+      expect(
+        domainDns({ ...tunnel, tunnelWeb: 'proxy', vpsAddress: vps, domainAddresses: [vps] }).state
+      ).toBe('ok');
+    });
+
+    test('tunnel with web: action when it points elsewhere', () => {
+      expect(domainDns({ ...tunnel, vpsAddress: vps, domainAddresses: ['198.51.100.1'] })).toEqual({
+        state: 'action',
+        detail:
+          'qube.example.org resolves to 198.51.100.1, it must point to the VPS 203.0.113.10 – also *.qube.example.org',
+      });
+    });
+
+    test('tunnel with web: action when it does not resolve', () => {
+      const check = domainDns({ ...tunnel, vpsAddress: vps });
+      expect(check.state).toBe('action');
+      expect(check.detail).toBe(
+        'qube.example.org does not resolve, it must point to the VPS 203.0.113.10 – also *.qube.example.org'
+      );
+    });
+
+    test('tunnel with web: an unknown VPS address is never ok', () => {
+      const check = domainDns({ ...tunnel, domainAddresses: [vps] });
+      expect(check.state).toBe('action');
+      expect(check.detail).toContain('it must point to the VPS –');
+    });
+
+    test('tunnel without web forwarding: optional with the hint', () => {
+      const check = domainDns({
+        ...tunnel,
+        tunnelWeb: 'off',
+        vpsAddress: vps,
+        domainAddresses: [vps],
+      });
+      expect(check.state).toBe('optional');
+      expect(check.detail).toContain('do not go through the tunnel');
+      expect(check.detail).toContain('Run the VPS script again');
+    });
+
+    test('tunnel not set up yet: optional', () => {
+      expect(domainDns({ ...tunnel, tunnelWeb: null }).state).toBe('optional');
+    });
+
+    test('router: optional with the addresses, action when it does not resolve', () => {
+      const router = { ...withChoice('router'), domain };
+      expect(domainDns({ ...router, domainAddresses: ['198.51.100.1', '198.51.100.2'] })).toEqual({
+        state: 'optional',
+        detail:
+          'qube.example.org resolves to 198.51.100.1, 198.51.100.2; it must be your public IP with ports 80/443 forwarded',
+      });
+      const missing = domainDns(router);
+      expect(missing.state).toBe('action');
+      expect(missing.detail).toContain('qube.example.org does not resolve');
+    });
+
+    test('no choice yet: information only', () => {
+      expect(domainDns({ domain }).state).toBe('optional');
+      expect(domainDns({ domain, domainAddresses: [vps] }).detail).toContain(
+        'resolves to 203.0.113.10'
+      );
+    });
   });
 
   test('dns', () => {

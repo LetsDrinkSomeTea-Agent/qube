@@ -1,4 +1,4 @@
-import { APPLY_COMMAND, CHECK_HELP, CHECK_LABELS } from '@/lib/setup';
+import { APPLY_COMMAND, CHECK_HELP, CHECK_LABELS, type CheckHelp } from '@/lib/setup';
 import type { CheckName, CheckState, SetupChecks } from '@/types/setup';
 import {
   IconAlertTriangle,
@@ -32,16 +32,23 @@ interface CheckListProps {
   names: CheckName[];
   /** false: only status and detail (summaries). */
   showHelp?: boolean;
+  /** Anleitungen je Check; Standard CHECK_HELP. */
+  help?: Partial<Record<CheckName, CheckHelp>>;
 }
 
-/** Zeilen mit Status und Detail; bei allem außer `ok`/`off` die Anleitung aus CHECK_HELP, falls es eine gibt. */
-export function CheckList({ checks, names, showHelp = true }: CheckListProps) {
+/** Zeilen mit Status und Detail; bei allem außer `ok`/`off` die Anleitung aus `help`, falls es eine gibt. */
+export function CheckList({
+  checks,
+  names,
+  showHelp = true,
+  help: helpTexts = CHECK_HELP,
+}: CheckListProps) {
   return (
     <ul className="flex flex-col gap-3">
       {names.map((name) => {
         const { state, detail } = checks[name];
         const needsHelp = showHelp && (state === 'action' || state === 'optional');
-        const help = needsHelp ? CHECK_HELP[name] : undefined;
+        const help = needsHelp ? helpTexts[name] : undefined;
         return (
           <li key={name} className="flex flex-col gap-2">
             <div className="flex items-start gap-3">

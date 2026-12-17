@@ -1,4 +1,5 @@
 import type { PortRange } from '../../utils/ports/range';
+import type { WebMode } from '../../utils/tunnel/code';
 import type { SetupModel } from './model';
 import type { SavedSetup } from './store';
 import type { TunnelModel } from '../tunnel/model';
@@ -18,6 +19,12 @@ export interface SetupInput {
   curseforgeKeySet: boolean;
   /** Null unless the tunnel was asked for. */
   tunnelState: TunnelModel.state | null;
+  /** Web mode of the saved tunnel code; null without a tunnel. */
+  tunnelWeb: WebMode | null;
+  /** IPv4 of the VPS, null if unknown. */
+  vpsAddress: string | null;
+  /** A records of DOMAIN as the resolver sees them; empty when it does not resolve. */
+  domainAddresses: string[];
   dockerReachable: boolean;
   servers: number;
   memoryTotalMb: number;
@@ -43,10 +50,45 @@ function domainCheck({ domain }: SetupInput): Check {
 const HTTPS_OFF_EFFECT =
   'The web UI runs over plain HTTP unless a proxy of your own is in front, and web games use host ports';
 
-function httpsCheck({ traefikActive, traefikEnabled, domain }: SetupInput): Check {
-  if (traefikActive) return ok(`HTTPS via Traefik for ${domain}`);
+/** Reachability tunnel with web traffic in the connection code. */
+const webThroughTunnel = ({ saved, tunnelWeb }: SetupInput) =>
+  saved.reachability === 'tunnel' && tunnelWeb !== null && tunnelWeb !== 'off';
+
+function httpsCheck(input: SetupInput): Check {
+  const { traefikActive, traefikEnabled, domain } = input;
+  if (traefikActive) {
+    const via = webThroughTunnel(input) ? ' (through the tunnel)' : '';
+    return ok(`HTTPS via Traefik for ${domain}${via}`);
+  }
   const reason = traefikEnabled ? 'DOMAIN is not set' : 'TRAEFIK_ENABLED is not true';
   return optional(`HTTPS is off because ${reason}. ${HTTPS_OFF_EFFECT}`);
+}
+
+function domainDnsCheck(input: SetupInput): Check {
+  const { saved, domain, tunnelWeb, vpsAddress, domainAddresses } = input;
+  if (!domain) return { state: 'off', detail: 'DOMAIN is not set' };
+  const resolves = domainAddresses.length > 0;
+  const found = resolves
+    ? `${domain} resolves to ${domainAddresses.join(', ')}`
+    : `${domain} does not resolve`;
+  if (saved.reachability === 'tunnel') {
+    if (tunnelWeb === null)
+      return optional('Connect the tunnel first, then DOMAIN must point to the VPS');
+    if (tunnelWeb === 'off') {
+      return optional(
+        'The web UI and browser games do not go through the tunnel: the connection code has no web forwarding (an older code). Run the VPS script again and paste the new code'
+      );
+    }
+    const target = vpsAddress ? `the VPS ${vpsAddress}` : 'the VPS';
+    if (vpsAddress && domainAddresses.includes(vpsAddress)) {
+      return ok(`${domain} points to the VPS (${vpsAddress})`);
+    }
+    return action(`${found}, it must point to ${target} – also *.${domain}`);
+  }
+  const needed = 'it must be your public IP with ports 80/443 forwarded';
+  const detail = `${found}; ${needed}`;
+  // Only the router choice makes a missing record a to-do; without a choice it is information.
+  return saved.reachability === 'router' && !resolves ? action(detail) : optional(detail);
 }
 
 function dnsCheck({ dns }: SetupInput): Check {
@@ -104,6 +146,7 @@ export function buildSetupStatus(input: SetupInput): SetupModel.status {
       docker: dockerCheck(input),
       domain: domainCheck(input),
       https: httpsCheck(input),
+      domainDns: domainDnsCheck(input),
       dns: dnsCheck(input),
       curseforge: curseforgeCheck(input),
       tunnel: tunnelCheck(input),

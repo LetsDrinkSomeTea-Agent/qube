@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { describeHandshake } from '@/lib/tunnel';
+import { describeHandshake, describeWebMode } from '@/lib/tunnel';
 import type { TunnelStatus } from '@/types/tunnel';
 import { TunnelBadge } from './tunnel-badge';
 
@@ -68,6 +68,15 @@ export function StatusCard({ status, now, actions }: StatusCardProps) {
               '-'
             )}
           </Row>
+          <Row label="Web (80/443)">{describeWebMode(status.web)}</Row>
+          {status.domainRecords.length > 0 && (
+            <Row label="Domain records">
+              <span className="font-mono">{status.domainRecords.join(', ')}</span>
+              <span className="block text-xs text-muted-foreground">
+                Managed by qube, restored when you disconnect
+              </span>
+            </Row>
+          )}
           <Row label="Game address">
             <span className="font-mono">{status.gameHost ?? '-'}</span>
             {status.dnsRecord && (

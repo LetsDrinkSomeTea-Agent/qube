@@ -1,6 +1,6 @@
 import { status } from 'elysia';
 import { getConnectionHost, getRootDomain } from '../../utils/connection';
-import { readDnsConfig, readDnsProvider } from '../../utils/dns';
+import { readDnsConfig, readDnsProvider, resolveIpv4 } from '../../utils/dns';
 import { getPortRange } from '../../utils/ports';
 import { isTraefikActive } from '../../utils/traefik';
 import { docker } from '../container/service';
@@ -54,18 +54,23 @@ export class SetupService {
       ...stored,
       reachability: stored.reachability ?? (getSavedTunnel() ? ('tunnel' as const) : null),
     };
-    const [dockerFacts, tunnel] = await Promise.all([
+    const domain = getRootDomain();
+    const [dockerFacts, tunnel, domainAddresses] = await Promise.all([
       readDockerFacts(),
       saved.reachability === 'tunnel' ? TunnelService.get() : null,
+      domain ? resolveIpv4(domain) : [],
     ]);
     return buildSetupStatus({
       saved,
-      domain: getRootDomain(),
+      domain,
       traefikActive: isTraefikActive(),
       traefikEnabled: process.env.TRAEFIK_ENABLED === 'true',
       dns: readDns(),
       curseforgeKeySet: Boolean(process.env.CF_API_KEY?.trim()),
       tunnelState: tunnel?.state ?? null,
+      tunnelWeb: tunnel?.web ?? null,
+      vpsAddress: tunnel?.vpsAddress ?? null,
+      domainAddresses,
       gameHost: getConnectionHost(),
       portRange: getPortRange(),
       ...dockerFacts,

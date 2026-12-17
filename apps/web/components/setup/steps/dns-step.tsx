@@ -7,7 +7,7 @@ import type { SetupStatus } from '@/types/setup';
 export function DnsStep({ status }: { status: SetupStatus }) {
   return (
     <StepCard
-      title="Addresses & DNS"
+      title="Automatic DNS"
       description="The name players type in. Automatic DNS is optional."
     >
       <p>

@@ -37,6 +37,12 @@ export namespace SetupModel {
       domain: check,
       /** HTTPS via Traefik for the web UI and web games (TRAEFIK_ENABLED + DOMAIN). */
       https: check,
+      /**
+       * DOMAIN resolves (A record) to where web traffic arrives: with tunnel (web != off) the VPS
+       * address, with router the detail just names the address (qube cannot know the home IP),
+       * state optional. action when it does not resolve or points elsewhere in tunnel mode.
+       */
+      domainDns: check,
       /** QUBE_DNS_PROVIDER complete: automatic A record for the tunnel and SRV records. */
       dns: check,
       /** CF_API_KEY set: modpack search in the deploy form. */

@@ -14,7 +14,7 @@ export function WelcomeStep({ status }: { status: SetupStatus }) {
         work outside the web UI go into the <code>.env</code> file next to{' '}
         <code>docker-compose.yml</code>. After changing it, run the command shown with each hint.
       </Hint>
-      <CheckList checks={status.checks} names={['docker', 'domain', 'https']} />
+      <CheckList checks={status.checks} names={['docker']} />
       <p className="text-muted-foreground">
         This host has {formatMb(status.memoryTotalMb)} RAM and {status.cpus} CPU
         {status.cpus === 1 ? '' : 's'}.

@@ -71,9 +71,17 @@ interface ReachStepProps {
   tunnelError: string | null;
   pending: boolean;
   onChoose: (reachability: Reachability) => void;
+  onTunnelStatus: (status: TunnelStatus) => void;
 }
 
-export function ReachStep({ status, tunnel, tunnelError, pending, onChoose }: ReachStepProps) {
+export function ReachStep({
+  status,
+  tunnel,
+  tunnelError,
+  pending,
+  onChoose,
+  onTunnelStatus,
+}: ReachStepProps) {
   const { reachability } = status;
 
   return (
@@ -100,13 +108,16 @@ export function ReachStep({ status, tunnel, tunnelError, pending, onChoose }: Re
           onSelect={() => onChoose('tunnel')}
         >
           Use it if you cannot forward ports, sit behind CGNAT, or want to keep your home IP hidden.
-          Players keep their real IP address. A small VPS from about 1 EUR per month is enough,
-          because it only forwards traffic.
+          Players keep their real IP address. It can carry the web UI and browser games (ports
+          80/443) as well. A small VPS from about 1 EUR per month is enough, because it only
+          forwards traffic.
         </Option>
       </div>
 
       {reachability === 'router' && <RouterGuide status={status} />}
-      {reachability === 'tunnel' && <TunnelView initial={tunnel} initialError={tunnelError} />}
+      {reachability === 'tunnel' && (
+        <TunnelView initial={tunnel} initialError={tunnelError} onStatus={onTunnelStatus} />
+      )}
       {reachability === null && <Hint>Pick one to see what to do next.</Hint>}
     </StepCard>
   );

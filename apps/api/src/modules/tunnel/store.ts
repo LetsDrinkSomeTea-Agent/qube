@@ -7,6 +7,16 @@ const DEFAULT_DIR = './data/config';
 const FILE = 'tunnel.json';
 const FILE_MODE = 0o600;
 
+/**
+ * A record that qube points to the VPS (DOMAIN, *.DOMAIN) with the addresses it had before, so
+ * that disconnecting can put them back. No values = the record did not exist (delete it again).
+ */
+export interface PreviousRecord {
+  /** Relative to the DNS zone, `@` for the zone itself. */
+  name: string;
+  values: string[];
+}
+
 /** What survives a restart: the code holds the private key, hence mode 0600. */
 export interface SavedTunnel {
   code: string;
@@ -14,6 +24,8 @@ export interface SavedTunnel {
   gameHost: string | null;
   /** A record created by qube for `gameHost`, relative to the DNS zone; null if none. */
   dnsRecord: string | null;
+  /** Records qube manages for DOMAIN with their backup; empty = qube does not manage any. */
+  previousRecords: PreviousRecord[];
   savedAt: string;
 }
 
@@ -27,13 +39,33 @@ export function readConfigDir(env: Env = process.env): string {
   return env.QUBE_CONFIG_DIR || DEFAULT_DIR;
 }
 
+function parsePreviousRecords(value: unknown): PreviousRecord[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  const valid = value.every(
+    (r) =>
+      typeof r?.name === 'string' &&
+      Array.isArray(r.values) &&
+      r.values.every((v: unknown) => typeof v === 'string')
+  );
+  return valid ? value.map((r) => ({ name: r.name, values: [...r.values] })) : null;
+}
+
 function parseSaved(value: unknown): SavedTunnel | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { code, gameHost, dnsRecord, savedAt } = value as Record<string, unknown>;
+  const { code, gameHost, dnsRecord, previousRecords, savedAt } = value as Record<string, unknown>;
   const optionalText = (v: unknown) => v === null || typeof v === 'string';
   if (typeof code !== 'string' || typeof savedAt !== 'string') return null;
   if (!optionalText(gameHost) || !optionalText(dnsRecord)) return null;
-  return { code, gameHost: gameHost ?? null, dnsRecord: dnsRecord ?? null, savedAt };
+  const previous = parsePreviousRecords(previousRecords);
+  if (!previous) return null;
+  return {
+    code,
+    gameHost: gameHost ?? null,
+    dnsRecord: dnsRecord ?? null,
+    previousRecords: previous,
+    savedAt,
+  };
 }
 
 /** The saved tunnel; null when there is none or the file is unusable (logged). */

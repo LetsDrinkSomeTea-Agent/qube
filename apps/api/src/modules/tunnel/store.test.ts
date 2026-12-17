@@ -22,6 +22,10 @@ const saved: SavedTunnel = {
   code,
   gameHost: 'play.example.org',
   dnsRecord: 'play',
+  previousRecords: [
+    { name: 'qube', values: ['203.0.113.7'] },
+    { name: '*.qube', values: [] },
+  ],
   savedAt: '2026-12-17T10:00:00.000Z',
 };
 let dir: string;
@@ -54,7 +58,7 @@ describe('tunnel store', () => {
 
   test('replaces atomically without leftovers', async () => {
     await saveTunnel(dir, saved);
-    await saveTunnel(dir, { ...saved, gameHost: null, dnsRecord: null });
+    await saveTunnel(dir, { ...saved, gameHost: null, dnsRecord: null, previousRecords: [] });
     expect(await readdir(dir)).toEqual(['tunnel.json']);
     expect(getSavedTunnel()?.gameHost).toBeNull();
   });
@@ -66,12 +70,20 @@ describe('tunnel store', () => {
     expect(JSON.parse(await readFile(file(), 'utf8')).code).toBe(code);
   });
 
+  test('a file without previousRecords (older version) reads as none', async () => {
+    const { previousRecords: _omitted, ...older } = saved;
+    await writeFile(file(), JSON.stringify(older));
+    expect((await loadSavedTunnel(dir))?.previousRecords).toEqual([]);
+  });
+
   test('a broken file counts as not configured', async () => {
     for (const content of [
       '{not json',
       '[]',
       '{"code":1}',
       JSON.stringify({ ...saved, code: 'x' }),
+      JSON.stringify({ ...saved, previousRecords: [{ name: 'a', values: [1] }] }),
+      JSON.stringify({ ...saved, previousRecords: 'qube' }),
     ]) {
       await writeFile(file(), content);
       expect(await loadSavedTunnel(dir)).toBeNull();

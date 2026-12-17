@@ -1,5 +1,5 @@
 import { formatDateTime } from '@/lib/format';
-import type { OutsideReason, TunnelState } from '@/types/tunnel';
+import type { OutsideReason, TunnelSaveRequest, TunnelState, TunnelStatus } from '@/types/tunnel';
 
 /** Standard-Ports des VPS-Skripts; abweichende Werte gibt das Skript selbst aus. */
 export const DEFAULT_FORWARDED_PORTS = '25000-25099';
@@ -22,6 +22,45 @@ export function normalizeConnectionCode(raw: string): string {
 export function normalizeGameHost(raw: string): string | null {
   return raw.trim() || null;
 }
+
+interface SaveFields {
+  code: string;
+  gameHost: string | null;
+  pointDomain: boolean;
+  dnsAvailable: boolean;
+}
+
+/** `pointDomain` only goes out when DNS automation exists; the API ignores it otherwise. */
+export const buildSaveRequest = ({
+  code,
+  gameHost,
+  pointDomain,
+  dnsAvailable,
+}: SaveFields): TunnelSaveRequest => ({
+  code,
+  gameHost,
+  ...(dnsAvailable && { pointDomain }),
+});
+
+const WEB_MODE_LABELS = {
+  dnat: 'Forwarded by the VPS',
+  proxy: 'Through the VPS web server (see README)',
+  off: 'Not forwarded (game ports only)',
+} as const;
+
+/** Text for the "Web (80/443)" row of the status card. */
+export const describeWebMode = (web: TunnelStatus['web']): string =>
+  web === null ? '-' : WEB_MODE_LABELS[web];
+
+const DISCONNECT_BASE =
+  'Your servers stay as they are, but players can only reach them through a port forward on your router until you connect a tunnel again.';
+const DISCONNECT_RECORDS =
+  ' The DNS records that qube manages for your domain are set back to their previous values.';
+
+export const describeDisconnect = ({
+  domainRecords,
+}: Pick<TunnelStatus, 'domainRecords'>): string =>
+  domainRecords.length > 0 ? DISCONNECT_BASE + DISCONNECT_RECORDS : DISCONNECT_BASE;
 
 interface StateInfo {
   label: string;

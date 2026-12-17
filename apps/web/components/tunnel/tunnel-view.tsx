@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { disableTunnel, getTunnel } from '@/lib/api';
-import { describeTunnelError } from '@/lib/tunnel';
+import { describeDisconnect, describeTunnelError } from '@/lib/tunnel';
 import { usePolling } from '@/lib/use-polling';
 import type { TunnelStatus } from '@/types/tunnel';
 import { IconPlugConnectedX } from '@tabler/icons-react';
@@ -25,9 +25,11 @@ interface TunnelViewProps {
    */
   initial: TunnelStatus | null;
   initialError: string | null;
+  /** Wird bei jedem neuen Stand aufgerufen, damit der Setup-Assistent andere Schritte darauf stützen kann. */
+  onStatus?: (status: TunnelStatus) => void;
 }
 
-export function TunnelView({ initial, initialError }: TunnelViewProps) {
+export function TunnelView({ initial, initialError, onStatus }: TunnelViewProps) {
   const [status, setStatus] = useState(initial);
   const [error, setError] = useState(initialError);
   const [now, setNow] = useState<number | null>(null);
@@ -35,13 +37,18 @@ export function TunnelView({ initial, initialError }: TunnelViewProps) {
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
 
+  const accept = (next: TunnelStatus) => {
+    setStatus(next);
+    setError(null);
+    onStatus?.(next);
+  };
+
   usePolling(
     async () => {
       const { data, error: failure, status: httpStatus } = await getTunnel();
       setNow(Date.now());
       if (data) {
-        setStatus(data);
-        setError(null);
+        accept(data);
       } else {
         setError(describeTunnelError(failure ?? 'Unknown error', httpStatus));
       }
@@ -50,8 +57,7 @@ export function TunnelView({ initial, initialError }: TunnelViewProps) {
   );
 
   const adopt = (next: TunnelStatus) => {
-    setStatus(next);
-    setError(null);
+    accept(next);
     setEditing(false);
   };
 
@@ -127,7 +133,7 @@ export function TunnelView({ initial, initialError }: TunnelViewProps) {
         open={confirmingDisconnect}
         onOpenChange={setConfirmingDisconnect}
         title="Disconnect the tunnel?"
-        description="Your servers stay as they are, but players can only reach them through a port forward on your router until you connect a tunnel again."
+        description={describeDisconnect(status)}
         confirmLabel="Disconnect"
         onConfirm={disconnect}
       />

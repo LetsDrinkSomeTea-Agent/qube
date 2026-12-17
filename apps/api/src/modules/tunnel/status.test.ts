@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { savedTunnel } from './fixture';
 import {
   findServersOutside,
   lastLogLines,
@@ -6,6 +7,7 @@ import {
   serverFactsOf,
   tunnelState,
   vpsSetupCommand,
+  webFields,
   type ServerFacts,
 } from './status';
 
@@ -156,4 +158,22 @@ test('vpsSetupCommand uses the default script URL unless overridden', () => {
   expect(vpsSetupCommand({ QUBE_TUNNEL_SETUP_URL: 'https://example.org/s.sh' })).toBe(
     'curl -fsSL https://example.org/s.sh | sudo sh'
   );
+});
+
+describe('webFields', () => {
+  test('no tunnel: no web mode, no records', () => {
+    expect(webFields(null)).toEqual({ web: null, domainRecords: [] });
+  });
+
+  test('web mode of the code (older code: off) and the managed record names', () => {
+    expect(webFields(savedTunnel())).toEqual({ web: 'off', domainRecords: [] });
+    const tunnel = savedTunnel({
+      web: 'dnat',
+      previousRecords: [
+        { name: 'qube-test', values: ['198.51.100.1'] },
+        { name: '*.qube-test', values: [] },
+      ],
+    });
+    expect(webFields(tunnel)).toEqual({ web: 'dnat', domainRecords: ['qube-test', '*.qube-test'] });
+  });
 });

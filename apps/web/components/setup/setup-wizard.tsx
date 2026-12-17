@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { getSetup, updateSetup } from '@/lib/api';
+import { getSetup, getTunnel, updateSetup } from '@/lib/api';
 import { describeSetupError, STEPS, stepState, type StepId } from '@/lib/setup';
 import { usePolling } from '@/lib/use-polling';
 import type { Reachability, SetupStatus } from '@/types/setup';
@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { SetupStepper } from './setup-stepper';
 import { DnsStep } from './steps/dns-step';
+import { DomainStep } from './steps/domain-step';
 import { DoneStep } from './steps/done-step';
 import { ExtrasStep } from './steps/extras-step';
 import { ReachStep } from './steps/reach-step';
@@ -23,13 +24,15 @@ const POLL_INTERVAL_MS = 5000;
 interface SetupWizardProps {
   /** Stand beim Laden der Seite; ohne Antwort der API zeigt die Seite nur die Fehlermeldung. */
   initial: SetupStatus;
+  /** Stand des Tunnels beim Laden der Seite; der Assistent hält ihn danach selbst aktuell. */
   tunnel: TunnelStatus | null;
   tunnelError: string | null;
 }
 
-export function SetupWizard({ initial, tunnel, tunnelError }: SetupWizardProps) {
+export function SetupWizard({ initial, tunnel: initialTunnel, tunnelError }: SetupWizardProps) {
   const router = useRouter();
   const [status, setStatus] = useState(initial);
+  const [tunnel, setTunnel] = useState(initialTunnel);
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState(0);
   const [choosing, setChoosing] = useState(false);
@@ -46,6 +49,15 @@ export function SetupWizard({ initial, tunnel, tunnelError }: SetupWizardProps) 
       }
     },
     { intervalMs: POLL_INTERVAL_MS, immediate: false }
+  );
+
+  // Schritt 3 richtet sich nach dem Tunnel, auch wenn Schritt 2 gerade nicht offen ist.
+  usePolling(
+    async () => {
+      const { data } = await getTunnel();
+      if (data) setTunnel(data);
+    },
+    { intervalMs: POLL_INTERVAL_MS, enabled: status.reachability === 'tunnel', immediate: false }
   );
 
   async function choose(reachability: Reachability) {
@@ -76,8 +88,10 @@ export function SetupWizard({ initial, tunnel, tunnelError }: SetupWizardProps) 
         tunnelError={tunnelError}
         pending={choosing}
         onChoose={choose}
+        onTunnelStatus={setTunnel}
       />
     ),
+    domain: <DomainStep status={status} tunnel={tunnel} />,
     dns: <DnsStep status={status} />,
     extras: <ExtrasStep status={status} />,
     server: <ServerStep status={status} />,

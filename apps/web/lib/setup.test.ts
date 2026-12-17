@@ -19,6 +19,7 @@ function makeStatus(
   const names: CheckName[] = [
     'docker',
     'domain',
+    'domainDns',
     'https',
     'dns',
     'curseforge',
@@ -48,6 +49,18 @@ describe('STEPS', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.at(-1)).toBe('done');
   });
+
+  test('asks how players reach qube before the domain', () => {
+    expect(STEPS.map(({ id }) => id)).toEqual([
+      'welcome',
+      'reach',
+      'domain',
+      'dns',
+      'extras',
+      'server',
+      'done',
+    ]);
+  });
 });
 
 describe('checkProgress', () => {
@@ -55,6 +68,7 @@ describe('checkProgress', () => {
     const { checks } = makeStatus({
       docker: 'ok',
       domain: 'action',
+      domainDns: 'optional',
       https: 'ok',
       dns: 'optional',
       curseforge: 'optional',
@@ -81,9 +95,21 @@ describe('checksNeedingAction', () => {
 });
 
 describe('stepState', () => {
-  test('welcome: action wins, optional https does not matter', () => {
-    expect(stepState('welcome', makeStatus({ domain: 'action' }))).toBe('action');
-    expect(stepState('welcome', makeStatus({ https: 'off' }))).toBe('ok');
+  test('welcome only looks at docker', () => {
+    expect(stepState('welcome', makeStatus({ docker: 'action' }))).toBe('action');
+    expect(stepState('welcome', makeStatus({ domain: 'action', https: 'action' }))).toBe('ok');
+  });
+
+  test('domain: domain, domain DNS and https decide, action wins', () => {
+    expect(stepState('domain', makeStatus({ domain: 'action' }))).toBe('action');
+    expect(stepState('domain', makeStatus({ domainDns: 'action' }))).toBe('action');
+    expect(stepState('domain', makeStatus({ https: 'action' }))).toBe('action');
+    expect(stepState('domain', makeStatus({ docker: 'action' }))).toBe('ok');
+  });
+
+  test('domain is optional when none of its checks is used', () => {
+    const unused = { domain: 'off', domainDns: 'off', https: 'optional' } as const;
+    expect(stepState('domain', makeStatus(unused))).toBe('optional');
   });
 
   test('reach: needs a choice, and a connected tunnel for tunnel', () => {
