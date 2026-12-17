@@ -125,8 +125,9 @@
   }
 }
 
-/* Platz für die feste Navigationsleiste unten (nur Handy, nur wenn sie gerendert wird). */
-@layer base {
+/* Platz für die feste Navigationsleiste unten (nur Handy, nur wenn sie gerendert wird).
+   In der utilities-Ebene, sonst überschreibt ein py-* an <main> den Abstand. */
+@layer utilities {
   @media (width < 48rem) {
     body:has([data-bottom-nav]) main {
       padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
