@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 944 220" width="944" height="220" role="img" aria-label="Ablauf eines Deploys"><title>Ablauf eines Deploys</title>
+<style>
+  .bg { fill: #ffffff; }
+  .frame { fill: #f6f3ff; stroke: #ddd3fb; }
+  .frame-alt { fill: #f4f7fb; stroke: #d7e0ec; }
+  .card { fill: #ffffff; stroke: #e4def5; }
+  .accent { fill: #7c3aed; }
+  .accent-soft { fill: #ede6ff; }
+  .t { font-family: Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #1f1b2d; }
+  .muted { fill: #6b6482; }
+  .on-accent { fill: #ffffff; }
+  .label { font-family: Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .06em; fill: #7c3aed; }
+  .edge { stroke: #8b7fb0; fill: none; stroke-width: 1.6; }
+  .edge-accent { stroke: #7c3aed; fill: none; stroke-width: 2.2; }
+  .edge-dash { stroke: #a99fc6; fill: none; stroke-width: 1.4; stroke-dasharray: 5 5; }
+  .pill { fill: #ffffff; stroke: #7c3aed; stroke-width: 1.4; }
+  .chip { fill: #ffffff; stroke: #e4def5; }
+  .arrow { fill: #8b7fb0; }
+  .arrow-accent { fill: #7c3aed; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0f0d17; }
+    .frame { fill: #191527; stroke: #2f2748; }
+    .frame-alt { fill: #131824; stroke: #263046; }
+    .card { fill: #1d192b; stroke: #342c50; }
+    .accent-soft { fill: #2a2142; }
+    .t { fill: #ece9f6; }
+    .muted { fill: #a39cba; }
+    .label { fill: #b39bff; }
+    .edge { stroke: #7d7397; }
+    .edge-accent { stroke: #9d6bff; }
+    .edge-dash { stroke: #6d6487; }
+    .pill { fill: #1d192b; stroke: #9d6bff; }
+    .chip { fill: #1d192b; stroke: #342c50; }
+    .arrow { fill: #7d7397; }
+    .arrow-accent { fill: #9d6bff; }
+  }
+</style>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"/></marker>
+  <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+  <filter id="s" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#3b2a7a" flood-opacity=".10"/></filter>
+</defs><rect class="bg" width="944" height="220" rx="16"/><text x="32" y="44" class="t" font-size="20" font-weight="700" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Ablauf eines Deploys</text><text x="32" y="66" class="t muted" font-size="13" font-weight="400" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Die Weboberfläche verfolgt jeden Schritt live per Server-Sent Events.</text><rect class="accent-soft" x="52" y="108" width="860" height="6" rx="3"/><circle class="accent" cx="97.0" cy="111" r="16" filter="url(#s)"/><text x="97.0" y="116" class="t on-accent" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">1</text><text x="97.0" y="154" class="t" font-size="14" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Spiel wählen</text><text x="97.0" y="176" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Formular aus der</text><text x="97.0" y="192" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Spiel-Definition</text><circle class="accent" cx="247.0" cy="111" r="16" filter="url(#s)"/><text x="247.0" y="116" class="t on-accent" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">2</text><text x="247.0" y="154" class="t" font-size="14" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">POST /servers</text><text x="247.0" y="176" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Antwort sofort:</text><text x="247.0" y="192" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">202 + Job-ID</text><circle class="accent" cx="397.0" cy="111" r="16" filter="url(#s)"/><text x="397.0" y="116" class="t on-accent" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">3</text><text x="397.0" y="154" class="t" font-size="14" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Image ziehen</text><text x="397.0" y="176" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Fortschritt in Bytes</text><text x="397.0" y="192" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">über alle Layer</text><circle class="accent" cx="547.0" cy="111" r="16" filter="url(#s)"/><text x="547.0" y="116" class="t on-accent" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">4</text><text x="547.0" y="154" class="t" font-size="14" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Ports + Container</text><text x="547.0" y="176" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">freie Ports (Spanne),</text><text x="547.0" y="192" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Container + Volume</text><circle class="accent" cx="697.0" cy="111" r="16" filter="url(#s)"/><text x="697.0" y="116" class="t on-accent" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">5</text><text x="697.0" y="154" class="t" font-size="14" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">DNS</text><text x="697.0" y="176" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">SRV-Record für</text><text x="697.0" y="192" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Minecraft Java</text><circle class="accent" cx="847.0" cy="111" r="16" filter="url(#s)"/><text x="847.0" y="116" class="t on-accent" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">6</text><text x="847.0" y="154" class="t" font-size="14" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Start</text><text x="847.0" y="176" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Adresse zum Kopieren,</text><text x="847.0" y="192" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Konsole bereit</text></svg>

@@ -11,6 +11,7 @@ import { container } from './modules/container';
 import { games } from './modules/games';
 import { servers } from './modules/servers';
 import { settings } from './modules/settings';
+import { setup } from './modules/setup';
 import { system } from './modules/system';
 import { tunnel } from './modules/tunnel';
 import { TunnelService } from './modules/tunnel/service';
@@ -63,6 +64,10 @@ export const app = new Elysia()
             description: 'Capacity of the host and how much the servers reserve',
           },
           {
+            name: 'Setup',
+            description: 'Onboarding: status of the setup steps and how players reach the servers',
+          },
+          {
             name: 'Tunnel',
             description: 'Connection to a VPS so players need no port forwarding at home',
           },
@@ -78,7 +83,8 @@ export const app = new Elysia()
   .use(backups)
   .use(automation)
   .use(settings)
-  .use(tunnel);
+  .use(tunnel)
+  .use(setup);
 
 export const GET = app.fetch;
 export const POST = app.fetch;

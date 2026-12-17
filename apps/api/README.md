@@ -49,6 +49,8 @@ other games have no subdomain: `<host>:<port>` with host = `QUBE_GAME_HOST`, els
 
 ### Deployment jobs
 
+<p align="center"><img src="../../docs/diagrams/deploy.svg" alt="Ablauf eines Deploys" width="100%"></p>
+
 `POST /servers` checks the request (`400` bad options or subdomain, `404` unknown game, `409` subdomain
 taken, `500` missing secret) and answers `202 { jobId }`; the server is then created in the
 background. Job state: `{ id, game, name, stage, progress?, message?, containerId?, error?, startedAt,

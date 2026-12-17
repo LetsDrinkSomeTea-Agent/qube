@@ -18,7 +18,7 @@ export default async function Page() {
             <p className="text-muted-foreground">
               Play without opening ports on your router. Players connect to a VPS, which forwards
               the game ports through WireGuard to this host. Players keep their real IP address. The
-              web UI and web games stay exactly as they are.
+              web UI and browser games (ports 80/443) can go through the tunnel as well.
             </p>
           </div>
           <TunnelView

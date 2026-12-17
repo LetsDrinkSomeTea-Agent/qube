@@ -4,6 +4,7 @@ import { treaty } from '@elysiajs/eden';
 import type { app } from 'api/src/index';
 import { requireSession } from '@/lib/auth';
 import { getApiHeaders, getApiUrl } from '@/lib/config';
+import type { SetupStatus, SetupUpdateRequest } from '@/types/setup';
 import type { TunnelSaveRequest, TunnelStatus } from '@/types/tunnel';
 
 // Nicht exportiert: 'use server' erlaubt nur async-Funktionen. Jede davon ruft
@@ -124,13 +125,14 @@ export const updateAutomation = async (id: string, requestBody: UpdateAutomation
 export const resetAutomation = async (id: string) =>
   call(() => api.container({ id }).automation.delete());
 
-// Die Tunnel-Routen laufen über fetch statt treaty, damit die Web-App auch gegen eine API baut,
-// die sie noch nicht kennt (die Antwort ist als TunnelStatus typisiert).
-async function tunnelRequest(
+// Die Tunnel- und Setup-Routen laufen über fetch statt treaty, damit die Web-App auch gegen eine API
+// baut, die sie noch nicht kennt (die Antwort ist jeweils typisiert).
+async function jsonRequest<T>(
+  path: string,
   method: 'GET' | 'PUT' | 'DELETE',
-  body?: TunnelSaveRequest
-): Promise<{ data: TunnelStatus | null; error: ApiFailure | null }> {
-  const response = await fetch(`${getApiUrl()}/tunnel`, {
+  body?: object
+): Promise<{ data: T | null; error: ApiFailure | null }> {
+  const response = await fetch(`${getApiUrl()}${path}`, {
     method,
     headers: { ...getApiHeaders(), ...(body && { 'Content-Type': 'application/json' }) },
     body: body && JSON.stringify(body),
@@ -147,9 +149,14 @@ async function tunnelRequest(
   return { data: null, error: { status: response.status, value } };
 }
 
-export const getTunnel = async () => call(() => tunnelRequest('GET'));
+export const getTunnel = async () => call(() => jsonRequest<TunnelStatus>('/tunnel', 'GET'));
 
 export const saveTunnel = async (requestBody: TunnelSaveRequest) =>
-  call(() => tunnelRequest('PUT', requestBody));
+  call(() => jsonRequest<TunnelStatus>('/tunnel', 'PUT', requestBody));
 
-export const disableTunnel = async () => call(() => tunnelRequest('DELETE'));
+export const disableTunnel = async () => call(() => jsonRequest<TunnelStatus>('/tunnel', 'DELETE'));
+
+export const getSetup = async () => call(() => jsonRequest<SetupStatus>('/setup', 'GET'));
+
+export const updateSetup = async (requestBody: SetupUpdateRequest) =>
+  call(() => jsonRequest<SetupStatus>('/setup', 'PUT', requestBody));

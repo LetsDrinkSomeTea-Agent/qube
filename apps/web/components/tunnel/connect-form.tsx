@@ -1,12 +1,14 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { saveTunnel } from '@/lib/api';
-import { normalizeConnectionCode, normalizeGameHost } from '@/lib/tunnel';
+import { buildSaveRequest, normalizeConnectionCode, normalizeGameHost } from '@/lib/tunnel';
 import type { TunnelStatus } from '@/types/tunnel';
 import { IconPlugConnected } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -29,6 +31,7 @@ export function ConnectForm({
 }: ConnectFormProps) {
   const [code, setCode] = useState('');
   const [gameHost, setGameHost] = useState(initialGameHost ?? '');
+  const [pointDomain, setPointDomain] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -39,10 +42,14 @@ export function ConnectForm({
 
     setError(null);
     setPending(true);
-    const { data, error: failure } = await saveTunnel({
-      code: normalized,
-      gameHost: normalizeGameHost(gameHost),
-    });
+    const { data, error: failure } = await saveTunnel(
+      buildSaveRequest({
+        code: normalized,
+        gameHost: normalizeGameHost(gameHost),
+        pointDomain,
+        dnsAvailable,
+      })
+    );
     setPending(false);
     if (failure || !data) return setError(failure ?? 'Unknown error');
     setCode('');
@@ -92,6 +99,27 @@ export function ConnectForm({
           . Your own name needs an A record that points to the VPS.
         </FieldDescription>
       </Field>
+
+      {dnsAvailable && (
+        <Field orientation="horizontal">
+          <Checkbox
+            id="tunnel-point-domain"
+            checked={pointDomain}
+            disabled={pending}
+            onCheckedChange={(checked) => setPointDomain(checked === true)}
+          />
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="tunnel-point-domain">
+              Point <code>DOMAIN</code> and <code>*.DOMAIN</code> to the VPS
+            </Label>
+            <FieldDescription>
+              <code>DOMAIN</code> is the one from your <code>.env</code>. It only applies if the
+              connection code forwards web traffic (80/443). qube remembers the existing records and
+              restores them when you disconnect the tunnel.
+            </FieldDescription>
+          </div>
+        </Field>
+      )}
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button type="submit" size="lg" disabled={pending}>

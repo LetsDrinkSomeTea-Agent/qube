@@ -12,7 +12,13 @@ Funktionen: Server anlegen, Einstellungen nachträglich ändern, starten/stoppen
 Dateien hochladen, Backups (zeitgesteuert, aufbewahrt, wiederherstellbar; auch als tar herunterladen), Löschen inkl. Daten,
 Speicherlimit je Server.
 
+## Überblick
+
+<p align="center"><img src="docs/diagrams/features.svg" alt="Funktionen von qube" width="100%"></p>
+
 ## Aufbau
+
+<p align="center"><img src="docs/diagrams/architecture.svg" alt="Architektur von qube" width="100%"></p>
 
 | Teil | Pfad | Technik |
 |---|---|---|
@@ -32,13 +38,22 @@ Firewall/am Router des Hosts offen sein. Mit Tunnel stattdessen über `<QUBE_GAM
 1. DNS: A-Records `DOMAIN` und `*.DOMAIN` auf den Host (z. B. `qube.example.org` und `*.qube.example.org`).
 2. `cp .env.example .env` und ausfüllen (Domain, Token, Passwort, Session-Secret, ACME/DNS-Provider).
 3. `docker compose up -d --build`
-4. Optional ohne Portfreigabe: in der Weboberfläche unter **Tunnel** einrichten (Anleitung dort; Details in [apps/tunnel/README.md](apps/tunnel/README.md)).
+4. In der Weboberfläche führt der **Setup guide** (`/setup`, Karte auf dem Dashboard) Schritt für Schritt weiter:
+   Systemprüfung, Erreichbarkeit (Portfreigabe am Router oder [Tunnel über einen VPS](apps/tunnel/README.md)),
+   Adressen/DNS, Extras (CurseForge), erster Server. Was nur in der `.env` geht, zeigt er mit fertigen Zeilen an.
 
 Weboberfläche: `https://<DOMAIN>` (Login mit `QUBE_ADMIN_USER` / `QUBE_ADMIN_PASSWORD`), lokal auch http://localhost:3000.
 API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
 
 > **Sicherheit:** Die API steuert Docker und hat damit Root-Rechte auf dem Host. Sie verlangt einen Bearer-Token
 > (`QUBE_API_TOKEN`) und sollte nicht öffentlich erreichbar sein. Die Weboberfläche nur über HTTPS betreiben.
+
+## Erreichbarkeit
+
+Spieler erreichen die Server entweder über eine Portfreigabe am Router oder – ohne Portfreigabe – über einen
+kleinen VPS als [Tunnel-Companion](apps/tunnel/README.md). Die Wahl trifft man im Setup guide.
+
+<p align="center"><img src="docs/diagrams/reachability.svg" alt="Erreichbarkeit: Portfreigabe oder Tunnel" width="100%"></p>
 
 ## Konfiguration
 

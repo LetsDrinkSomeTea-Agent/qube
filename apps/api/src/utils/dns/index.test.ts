@@ -1,10 +1,14 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { savedTunnel } from '../../modules/tunnel/fixture';
 import {
+  DnsService,
   pathSegment,
   readDnsConfig,
   readDnsProvider,
+  recordTtl,
+  recordValues,
   relativeRecordName,
+  resolveIpv4,
   srvRecordName,
   srvValue,
 } from '.';
@@ -94,4 +98,72 @@ describe('srvRecordName', () => {
 
 test('srvValue points to the fully qualified target', () => {
   expect(srvValue(25001, 'play.example.org')).toBe('0 5 25001 play.example.org.');
+});
+
+describe('recordValues', () => {
+  test('reads the values of a Hetzner rrset answer', () => {
+    const body = { rrset: { records: [{ value: '198.51.100.1' }, { value: '198.51.100.2' }] } };
+    expect(recordValues(body)).toEqual(['198.51.100.1', '198.51.100.2']);
+  });
+
+  test('anything else is empty', () => {
+    expect(recordValues(null)).toEqual([]);
+    expect(recordValues({ rrset: {} })).toEqual([]);
+    expect(recordValues({ rrset: { records: [{ comment: 'x' }] } })).toEqual([]);
+  });
+});
+
+describe('recordTtl', () => {
+  test('the TTL of a Hetzner rrset answer, null for the zone default or no answer', () => {
+    expect(recordTtl({ rrset: { ttl: 3600 } })).toBe(3600);
+    expect(recordTtl({ rrset: { ttl: null } })).toBeNull();
+    expect(recordTtl(null)).toBeNull();
+  });
+});
+
+describe('A records at the provider', () => {
+  const config = { provider: 'hetzner' as const, token: 't', zone: 'example.org' };
+  const answer = (status: number, body: unknown) =>
+    Promise.resolve(new Response(JSON.stringify(body), { status }));
+  let fetchSpy: ReturnType<typeof spyOn> | undefined;
+  afterEach(() => fetchSpy?.mockRestore());
+
+  test('setA creates the record with the given TTL, default 300', async () => {
+    const ttls: number[] = [];
+    fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(((
+      _url: unknown,
+      init?: RequestInit
+    ) => {
+      ttls.push(JSON.parse(String(init?.body)).ttl);
+      return answer(201, {});
+    }) as never);
+    await DnsService.setA(config, 'qube', '198.51.100.1', 3600);
+    await DnsService.setA(config, 'qube', ['198.51.100.1']);
+    expect(ttls).toEqual([3600, 300]);
+  });
+
+  test('getA reads values and TTL, a missing record is null', async () => {
+    fetchSpy = spyOn(globalThis, 'fetch').mockImplementationOnce((() =>
+      answer(200, { rrset: { ttl: 60, records: [{ value: '198.51.100.1' }] } })) as never);
+    expect(await DnsService.getA(config, 'qube')).toEqual({ values: ['198.51.100.1'], ttl: 60 });
+    fetchSpy.mockImplementationOnce((() => answer(404, { error: { message: 'no' } })) as never);
+    expect(await DnsService.getA(config, 'qube')).toBeNull();
+  });
+});
+
+describe('resolveIpv4', () => {
+  test('the addresses of the resolver', async () => {
+    expect(await resolveIpv4('a.example.org', async () => ['198.51.100.1'])).toEqual([
+      '198.51.100.1',
+    ]);
+  });
+
+  test('an error or a timeout is no address', async () => {
+    const failing = async () => {
+      throw new Error('ENOTFOUND');
+    };
+    expect(await resolveIpv4('a.example.org', failing)).toEqual([]);
+    const hanging = () => new Promise<string[]>(() => {});
+    expect(await resolveIpv4('a.example.org', hanging, 10)).toEqual([]);
+  });
 });

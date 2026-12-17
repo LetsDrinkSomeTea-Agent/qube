@@ -14,11 +14,24 @@ export interface ConnectionCode {
   /** WireGuard private key of qube. */
   privateKey: string;
   portRange: PortRange;
+  /** How the VPS passes web traffic (80/443) to qube's Traefik, see WebMode. */
+  web: WebMode;
 }
+
+/**
+ * `dnat`: the VPS forwards 80/443 itself (ports were free there).
+ * `proxy`: 80/443 are taken on the VPS; a reverse proxy there passes qube's host names through
+ *   (TLS passthrough by SNI, PROXY protocol v2) to 10.77.0.2 – set up by hand, see apps/tunnel/README.md.
+ * `off`: only game ports (codes from before web forwarding, or WEB=off).
+ */
+export type WebMode = 'dnat' | 'proxy' | 'off';
+const WEB_MODES: readonly WebMode[] = ['dnat', 'proxy', 'off'];
 
 type CodePayload = Pick<ConnectionCode, 'endpoint' | 'peerPublicKey' | 'privateKey'> & {
   /** `FROM-TO` */
   portRange: string;
+  /** Missing in older codes = 'off'. */
+  web?: WebMode;
 };
 
 const PREFIX = 'qt1_';
@@ -40,6 +53,12 @@ function parseEndpoint(value: unknown): { endpoint: string; host: string } {
     throw new Error('Connection code: endpoint must look like vps.example.org:25100');
   }
   return { endpoint: value as string, host: match[1]! };
+}
+
+function parseWebMode(value: unknown): WebMode {
+  if (value === undefined) return 'off';
+  if (WEB_MODES.includes(value as WebMode)) return value as WebMode;
+  throw new Error(`Connection code: web must be one of ${WEB_MODES.join(', ')}`);
 }
 
 /** Builds the code from its fields (the VPS script does the same in shell). */
@@ -70,5 +89,6 @@ export function decodeConnectionCode(input: string): ConnectionCode {
     peerPublicKey: requireKey(fields.peerPublicKey, 'peerPublicKey'),
     privateKey: requireKey(fields.privateKey, 'privateKey'),
     portRange,
+    web: parseWebMode(fields.web),
   };
 }

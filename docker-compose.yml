@@ -85,9 +85,14 @@ services:
       - '--providers.docker.exposedbydefault=false'
       - '--providers.docker.network=qube-server-network'
       - '--entrypoints.web.address=:80'
+      # PROXY-Protokoll nur vom VPS-Tunnelende (Web-Modus "proxy" des Tunnels, siehe apps/tunnel/README.md).
+      # Traefik wertet den Header nur bei Verbindungen von dieser IP aus; alle anderen
+      # (LAN, direkter Zugriff, DNAT-Modus) laufen unverändert ohne Header weiter.
+      - '--entrypoints.web.proxyProtocol.trustedIPs=10.77.0.1/32'
       - '--entrypoints.web.http.redirections.entrypoint.to=websecure'
       - '--entrypoints.web.http.redirections.entrypoint.scheme=https'
       - '--entrypoints.websecure.address=:443'
+      - '--entrypoints.websecure.proxyProtocol.trustedIPs=10.77.0.1/32'
       # Let's Encrypt per DNS-01: funktioniert auch hinter NAT und für Wildcard-Zertifikate (*.${DOMAIN})
       - '--certificatesresolvers.le.acme.email=${ACME_EMAIL:?ACME_EMAIL in .env setzen}'
       - '--certificatesresolvers.le.acme.storage=/acme/acme.json'

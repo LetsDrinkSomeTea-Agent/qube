@@ -1,5 +1,6 @@
 import type { PortRange } from '../../utils/ports/range';
 import type { TunnelModel } from './model';
+import type { ActiveTunnel } from './store';
 
 /** A handshake younger than this counts as a working tunnel (WireGuard renews it every ~2 minutes). */
 const HANDSHAKE_FRESH_S = 180;
@@ -35,6 +36,19 @@ export function tunnelState(params: {
   }
   const runningFor = startedAt ? (now.getTime() - startedAt.getTime()) / 1000 : Infinity;
   return !lastHandshake && runningFor < STARTING_GRACE_S ? 'starting' : 'no-handshake';
+}
+
+/**
+ * Web mode of the saved code and the A records qube manages for DOMAIN. The names are relative to
+ * the DNS zone like `dnsRecord` (`qube`, `*.qube`; `@` and `*` for the zone apex); empty = none.
+ */
+export function webFields(
+  tunnel: ActiveTunnel | null
+): Pick<TunnelModel.status, 'web' | 'domainRecords'> {
+  return {
+    web: tunnel?.connection.web ?? null,
+    domainRecords: tunnel?.managedRecords.map((record) => record.name) ?? [],
+  };
 }
 
 /** The last lines of a container log, for the error field; null when there is nothing. */

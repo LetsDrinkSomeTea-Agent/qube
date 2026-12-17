@@ -66,6 +66,9 @@ export function SetupGuide({ status, onSaved }: SetupGuideProps) {
               <li>
                 <code>{DEFAULT_WIREGUARD_PORT}</code> UDP (the tunnel itself)
               </li>
+              <li>
+                <code>80</code> and <code>443</code> TCP (the web UI and browser games)
+              </li>
             </ul>
             <p>
               These are the defaults. If they were changed, the script prints the values to open.

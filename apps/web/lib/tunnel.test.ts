@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  buildSaveRequest,
+  describeDisconnect,
   describeHandshake,
   describeState,
   describeTunnelError,
+  describeWebMode,
   formatAgo,
   normalizeConnectionCode,
   normalizeGameHost,
@@ -90,5 +93,45 @@ describe('describeTunnelError', () => {
 
   test('other errors keep the original text', () => {
     expect(describeTunnelError('API not reachable', null)).toContain('API not reachable');
+  });
+});
+
+describe('buildSaveRequest', () => {
+  const fields = { code: 'qt1_abc', gameHost: null, pointDomain: true };
+
+  test('sends pointDomain when DNS automation is available', () => {
+    expect(buildSaveRequest({ ...fields, dnsAvailable: true })).toEqual({
+      code: 'qt1_abc',
+      gameHost: null,
+      pointDomain: true,
+    });
+    expect(
+      buildSaveRequest({ ...fields, pointDomain: false, dnsAvailable: true }).pointDomain
+    ).toBe(false);
+  });
+
+  test('leaves pointDomain out without DNS automation', () => {
+    expect(buildSaveRequest({ ...fields, dnsAvailable: false })).toEqual({
+      code: 'qt1_abc',
+      gameHost: null,
+    });
+  });
+});
+
+describe('describeWebMode', () => {
+  test('one text per mode', () => {
+    expect(describeWebMode('dnat')).toBe('Forwarded by the VPS');
+    expect(describeWebMode('proxy')).toBe('Through the VPS web server (see README)');
+    expect(describeWebMode('off')).toBe('Not forwarded (game ports only)');
+    expect(describeWebMode(null)).toBe('-');
+  });
+});
+
+describe('describeDisconnect', () => {
+  test('mentions the reset of managed records only when there are some', () => {
+    expect(describeDisconnect({ domainRecords: [] })).not.toContain('previous values');
+    expect(describeDisconnect({ domainRecords: ['qube.example.org'] })).toContain(
+      'previous values'
+    );
   });
 });

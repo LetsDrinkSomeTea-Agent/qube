@@ -43,6 +43,19 @@ export namespace TunnelModel {
     dnsRecord: t.Nullable(t.String()),
     /** Whether DNS automation (QUBE_DNS_PROVIDER) is available to create the A record. */
     dnsAvailable: t.Boolean(),
+    /**
+     * How web traffic (web UI, web games, ports 80/443) reaches qube: `dnat` VPS forwards 80/443,
+     * `proxy` a reverse proxy on the VPS passes qube's host names through, `off` only game ports.
+     * Null when not configured.
+     */
+    web: t.Nullable(t.Union([t.Literal('dnat'), t.Literal('proxy'), t.Literal('off')])),
+    /**
+     * A records DOMAIN and *.DOMAIN -> VPS that qube manages (set on connect when `pointDomain`,
+     * restored to their previous values on disconnect). Empty when qube does not manage them.
+     */
+    domainRecords: t.Array(t.String()),
+    /** IPv4 the VPS host of the endpoint resolves to (target for DOMAIN/*.DOMAIN), null if unknown. */
+    vpsAddress: t.Nullable(t.String()),
     /** Docker subnet of tunnelled servers. */
     subnet: t.String(),
     /** Command to run as root on the VPS (shown before a code exists). */
@@ -62,6 +75,11 @@ export namespace TunnelModel {
      * created by qube when DNS automation is available, otherwise the VPS host from the code.
      */
     gameHost: t.Optional(t.Nullable(t.String())),
+    /**
+     * Point DOMAIN and *.DOMAIN at the VPS via DNS automation (only with web != off and DNS
+     * automation available; ignored otherwise). Previous records are kept and restored on disconnect.
+     */
+    pointDomain: t.Optional(t.Boolean()),
   });
   export type saveBody = typeof saveBody.static;
 }
