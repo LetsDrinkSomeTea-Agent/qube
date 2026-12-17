@@ -109,7 +109,9 @@ table ip qube {
     tcp flags syn tcp option maxseg size set rt mtu
     ct state established,related accept
     # Nur DNAT-Verbindungen hinein, aus dem Tunnel nur ins Internet (nicht zu anderen Diensten des VPS)
-    oifname "wg-qube" ct state new ct status != dnat drop
+    # ct status ist eine Bitmaske: "!= dnat" wäre ein Vergleich des ganzen Werts, daher erst erlauben, dann verwerfen
+    oifname "wg-qube" ct status dnat accept
+    oifname "wg-qube" ct state new drop
     iifname "wg-qube" oifname != "$WAN_IF" drop
   }
 }
