@@ -26,7 +26,7 @@ All routes except `GET /health` and `/openapi` need `Authorization: Bearer <QUBE
 | Endpoint                                                                                                         | Purpose                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `GET /games`                                                                                                     | Supported games with their option schema, ports and capabilities (`hasConsole`, `hasPlayers`)                     |
-| `POST /servers`                                                                                                  | Deploy: `{ game, name, subdomain?, options?, startOnDeploy? }` -> `202 { jobId }`; `subdomain` only for web games |
+| `POST /servers`                                                                                                  | Deploy: `{ game, name, subdomain?, options?, startOnDeploy? }` -> `202 { jobId }`; `subdomain` only for web games and SRV games |
 | `GET /servers/jobs`                                                                                              | Running and recent deployments (kept 10 min after they finish), newest first                                      |
 | `GET /servers/jobs/:id`                                                                                          | State of one deployment (`404` if unknown or expired)                                                             |
 | `GET /servers/jobs/:id/events`                                                                                   | SSE: `data: <job JSON>` per change (max. 4/s), ends after `done`/`error`                                          |
@@ -42,8 +42,10 @@ All routes except `GET /health` and `/openapi` need `Authorization: Bearer <QUBE
 ### Addresses
 
 Web games (`http`) get a subdomain: `https://<slug>.<DOMAIN>` behind Traefik, otherwise
-`http://<host>:<port>`. All other games have no subdomain: `<DOMAIN>:<port>` (without `DOMAIN`:
-`<QUBE_PUBLIC_HOST>:<port>`), `domain` is `null`.
+`http://<host>:<port>`. Games with an SRV record (`srv`, Minecraft Java) get `<slug>.<DOMAIN>`
+without a port when DNS automation is on (`QUBE_DNS_PROVIDER`) and the record was created. All
+other games have no subdomain: `<host>:<port>` with host = `QUBE_GAME_HOST`, else `DOMAIN`, else
+`QUBE_PUBLIC_HOST`; `domain` is `null`.
 
 ### Deployment jobs
 

@@ -75,9 +75,16 @@ export const example = defineGame({
   re-created via the settings (the data stays).
 - `alsoProtocol: 'tcp'`: the same port number is published for a second protocol (e.g. Satisfactory
   7777 UDP+TCP); the allocation needs it free for both.
-- Exactly one port should be `primary: true`; it is shown in `address` as `<DOMAIN>:<port>`
-  (`<QUBE_PUBLIC_HOST>:<port>` without `DOMAIN`). **Games with ports get no subdomain**: they have no
-  `slug`/`domain` label, `domain` is `null`, and `subdomain` in `POST /servers` is rejected with `400`.
+- Host ports come from `QUBE_PORT_RANGE` when it is set (the tunnel forwards only those); the
+  container port is then preferred only if it lies inside the range.
+- Exactly one port should be `primary: true`; it is shown in `address` as `<host>:<port>` (host =
+  `QUBE_GAME_HOST`, else `DOMAIN`, else `QUBE_PUBLIC_HOST`). **Games with ports get no subdomain**
+  (no `slug`/`domain` label, `domain` is `null`, `subdomain` in `POST /servers` is a `400`) unless
+  they declare `srv`.
+- `srv: { service, port }`: the game resolves SRV records (Minecraft Java: `{ service: 'minecraft',
+  port: 'game' }`). With `QUBE_DNS_PROVIDER` the server gets a subdomain and the record
+  `_<service>._<protocol>.<slug>.<DOMAIN>` -> `QUBE_GAME_HOST:<host port of port>`; the address is
+  then just `<slug>.<DOMAIN>`. Only for games whose clients really look the record up.
 - `internal: true` (e.g. RCON) is not published on the host.
 - Web games set `http: { port }` instead of a primary port. Only they get a subdomain (`slug`,
   unique among web games; `subdomain` in `POST /servers` is optional for them). With
