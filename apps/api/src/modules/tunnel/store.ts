@@ -1,5 +1,6 @@
-import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeFileAtomic } from '../../utils/atomic-write';
 import { decodeConnectionCode, type ConnectionCode } from '../../utils/tunnel/code';
 
 const DEFAULT_DIR = './data/config';
@@ -56,19 +57,8 @@ export async function readTunnelFile(dir: string): Promise<ActiveTunnel | null> 
   return null;
 }
 
-/** Writes through a temporary file, so a crash never leaves a half-written file. */
 async function writeTunnelFile(dir: string, saved: SavedTunnel): Promise<void> {
-  const path = join(dir, FILE);
-  const temporary = `${path}.tmp`;
-  await mkdir(dir, { recursive: true });
-  try {
-    await writeFile(temporary, JSON.stringify(saved, null, 2), { mode: FILE_MODE });
-    await chmod(temporary, FILE_MODE);
-    await rename(temporary, path);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
+  await writeFileAtomic(join(dir, FILE), JSON.stringify(saved, null, 2), FILE_MODE);
 }
 
 let current: ActiveTunnel | null = null;

@@ -3,12 +3,14 @@ export const dynamic = 'force-dynamic';
 import { AutoRefresh } from '@/components/core/auto-refresh';
 import { DeployingJobs } from '@/components/deploy/deploying-jobs';
 import { ServerCard } from '@/components/container/server-card';
+import { SetupCard } from '@/components/dashboard/setup-card';
 import { SystemCard } from '@/components/dashboard/system-card';
 import { TunnelTile } from '@/components/dashboard/tunnel-tile';
 import Navbar from '@/components/navigation/navbar';
 import { Button } from '@/components/ui/button';
 import {
   getPlayers,
+  getSetup,
   getSystemInfo,
   getTunnel,
   listContainers,
@@ -16,6 +18,7 @@ import {
   listJobs,
 } from '@/lib/api';
 import { visibleJobs } from '@/lib/deploy-progress';
+import { isOnboardingOpen } from '@/lib/setup';
 import { toPlayerStatus, type PlayerStatus } from '@/lib/players';
 import type { ContainerInfo } from '@/types/container';
 import { IconPlus } from '@tabler/icons-react';
@@ -35,19 +38,21 @@ async function loadPlayers(containers: ContainerInfo[]): Promise<Map<string, Pla
 }
 
 export default async function Page() {
-  // System, Auslastung, Jobs und Tunnel sind Beiwerk: fehlen sie, zeigt das Dashboard den Rest.
+  // System, Auslastung, Jobs, Tunnel und Setup sind Beiwerk: fehlen sie, zeigt das Dashboard den Rest.
   const [
     { data: containers, error },
     { data: system },
     { data: stats },
     { data: jobs },
     { data: tunnel },
+    { data: setup },
   ] = await Promise.all([
     listContainers(),
     getSystemInfo(),
     listContainerStats(),
     listJobs(),
     getTunnel(),
+    getSetup(),
   ]);
   const players = await loadPlayers(containers ?? []);
 
@@ -75,8 +80,17 @@ export default async function Page() {
           </div>
         )}
 
+        {setup && isOnboardingOpen(setup) && <SetupCard setup={setup} />}
         <DeployingJobs jobs={visibleJobs(jobs ?? [])} />
-        <TunnelTile tunnel={tunnel} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <TunnelTile tunnel={tunnel} />
+          <Link
+            href="/setup"
+            className="text-sm text-muted-foreground hover:text-foreground max-md:py-2"
+          >
+            Setup guide
+          </Link>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
           <SystemCard system={system} className="max-lg:order-last" />

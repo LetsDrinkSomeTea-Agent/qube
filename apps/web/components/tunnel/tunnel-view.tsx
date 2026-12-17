@@ -19,7 +19,10 @@ import { StatusCard } from './status-card';
 const POLL_INTERVAL_MS = 5000;
 
 interface TunnelViewProps {
-  /** Stand beim Laden der Seite; null, wenn die API nicht antwortete (`initialError` sagt warum). */
+  /**
+   * Stand beim Laden der Seite; null, wenn die API nicht antwortete (`initialError` sagt warum).
+   * Die Ansicht fragt sofort neu ab, weil sie auch später im Setup-Assistenten eingeblendet wird.
+   */
   initial: TunnelStatus | null;
   initialError: string | null;
 }
@@ -43,7 +46,7 @@ export function TunnelView({ initial, initialError }: TunnelViewProps) {
         setError(describeTunnelError(failure ?? 'Unknown error', httpStatus));
       }
     },
-    { intervalMs: POLL_INTERVAL_MS, immediate: false }
+    { intervalMs: POLL_INTERVAL_MS }
   );
 
   const adopt = (next: TunnelStatus) => {
