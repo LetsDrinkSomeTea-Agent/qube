@@ -57,6 +57,10 @@ links:
 - [x] SRV-Records (Minecraft Java ohne Port) auf QUBE_GAME_HOST, Hetzner; angelegt beim Deploy, bleibt bei Einstellungen, weg beim Löschen
 - [x] PR zaroc-dev/qube#6 offen (Review User)
 - [x] Einrichtung über die Weboberfläche: Verbindungscode vom VPS-Skript, Sidecar per API, Seite Tunnel (PR #7, baut auf #6 auf)
+- [x] Setup guide /setup: Schritt für Schritt (System, Erreichbarkeit, Domain & HTTPS, DNS, Extras, erster Server) (PR #8)
+- [x] Weboberfläche + Web-Spiele durch den Tunnel (80/443 per DNAT oder SNI-Passthrough mit PROXY-Protokoll), DOMAIN/*.DOMAIN per DNS-Automatik auf den VPS mit dauerhafter Sicherung (PR #8)
+- [x] Live getestet über den VPS des Users (Modus proxy): HTTPS mit gültigem Zertifikat, echte Client-IP, DNS beim Trennen zurückgesetzt; Testumgebung abgeräumt
+- [ ] Merge #6 → #7 → #8 (Review User)
 
 ## Später
 - [ ] DNS: weitere Provider (Cloudflare …); Subdomain für SRV-Spiele im Deploy-Formular wählbar (bisher aus dem Namen)
