@@ -32,7 +32,9 @@ Firewall/am Router des Hosts offen sein. Mit Tunnel stattdessen über `<QUBE_GAM
 1. DNS: A-Records `DOMAIN` und `*.DOMAIN` auf den Host (z. B. `qube.example.org` und `*.qube.example.org`).
 2. `cp .env.example .env` und ausfüllen (Domain, Token, Passwort, Session-Secret, ACME/DNS-Provider).
 3. `docker compose up -d --build`
-4. Optional ohne Portfreigabe: in der Weboberfläche unter **Tunnel** einrichten (Anleitung dort; Details in [apps/tunnel/README.md](apps/tunnel/README.md)).
+4. In der Weboberfläche führt der **Setup guide** (`/setup`, Karte auf dem Dashboard) Schritt für Schritt weiter:
+   Systemprüfung, Erreichbarkeit (Portfreigabe am Router oder [Tunnel über einen VPS](apps/tunnel/README.md)),
+   Adressen/DNS, Extras (CurseForge), erster Server. Was nur in der `.env` geht, zeigt er mit fertigen Zeilen an.
 
 Weboberfläche: `https://<DOMAIN>` (Login mit `QUBE_ADMIN_USER` / `QUBE_ADMIN_PASSWORD`), lokal auch http://localhost:3000.
 API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
