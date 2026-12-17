@@ -49,6 +49,25 @@ other games have no subdomain: `<host>:<port>` with host = `QUBE_GAME_HOST`, els
 
 ### Deployment jobs
 
+```mermaid
+sequenceDiagram
+  actor A as Admin
+  participant W as Web
+  participant P as API
+  participant D as Docker
+  participant N as DNS (optional)
+  A->>W: Spiel wählen, Formular ausfüllen
+  W->>P: POST /servers
+  P-->>W: 202 jobId
+  P->>D: Image ziehen (Fortschritt)
+  P->>D: freie Ports suchen (Spanne), Container + Volume anlegen
+  P->>N: SRV-Record (Minecraft Java)
+  P->>D: Container starten
+  W->>P: GET /servers/jobs/:id/events (SSE)
+  P-->>W: pulling → creating → starting → done
+  W-->>A: Adresse zum Kopieren
+```
+
 `POST /servers` checks the request (`400` bad options or subdomain, `404` unknown game, `409` subdomain
 taken, `500` missing secret) and answers `202 { jobId }`; the server is then created in the
 background. Job state: `{ id, game, name, stage, progress?, message?, containerId?, error?, startedAt,

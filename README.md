@@ -12,7 +12,57 @@ Funktionen: Server anlegen, Einstellungen nachträglich ändern, starten/stoppen
 Dateien hochladen, Backups (zeitgesteuert, aufbewahrt, wiederherstellbar; auch als tar herunterladen), Löschen inkl. Daten,
 Speicherlimit je Server.
 
+## Überblick
+
+```mermaid
+flowchart TB
+  q((qube))
+  q --- s["<b>Spiele als Code</b><br/>Minecraft Java + Bedrock<br/>Valheim · Terraria · Factorio<br/>Satisfactory · Web-Spiele<br/>neues Spiel = eine Datei"]
+  q --- m["<b>Server verwalten</b><br/>Deploy mit Fortschritt<br/>Start · Stop · Neustart<br/>Live-Konsole + Spielerliste<br/>Einstellungen ändern<br/>CPU/RAM, Speicherlimit"]
+  q --- d["<b>Daten + Automatik</b><br/>Volume je Server<br/>Backups mit Zeitplan<br/>Wiederherstellen, Upload, tar<br/>Auto-Stop ohne Spieler"]
+  q --- r["<b>Erreichbarkeit</b><br/>Traefik + HTTPS<br/>Tunnel über VPS<br/>echte Spieler-IP<br/>SRV- und A-Records"]
+  q --- b["<b>Bedienung</b><br/>Weboberfläche, mobil<br/>Setup guide<br/>REST-API + OpenAPI"]
+```
+
 ## Aufbau
+
+```mermaid
+flowchart TB
+  admin([Admin · Browser])
+  player([Spieler · Game-Client / Browser])
+
+  subgraph vps["VPS · optional, ersetzt die Portfreigabe am Router"]
+    wg["WireGuard + nftables<br/>leitet Spielports und 80/443 weiter<br/>echte Spieler-IP bleibt"]
+  end
+
+  subgraph host["qube-Host · Docker"]
+    direction TB
+    tunnel["qube-tunnel<br/>WireGuard, Routing"]
+    traefik["Traefik<br/>HTTPS, Let's Encrypt"]
+    web["Web · Next.js"]
+    api["API · Bun + Elysia"]
+    subgraph servers["Game-Server · je Container + Volume"]
+      game["Minecraft, Valheim, Factorio, …"]
+      webgame["Web-Spiele · Pixel Party, …"]
+    end
+    store[("Backups + Einstellungen")]
+  end
+
+  dns[("DNS-Provider · SRV/A-Records")]
+
+  admin -->|HTTPS| traefik
+  player -->|"Spielports · 80/443"| wg
+  wg <-->|"UDP 25100"| tunnel
+  tunnel --> game
+  tunnel --> traefik
+  traefik --> web
+  traefik --> webgame
+  web -->|"Bearer-Token"| api
+  api -->|"Docker-Socket"| servers
+  api --> store
+  api -.-> dns
+  api -.->|startet| tunnel
+```
 
 | Teil | Pfad | Technik |
 |---|---|---|
@@ -41,6 +91,25 @@ API-Doku (OpenAPI): http://localhost:8080/openapi – nur lokal veröffentlicht.
 
 > **Sicherheit:** Die API steuert Docker und hat damit Root-Rechte auf dem Host. Sie verlangt einen Bearer-Token
 > (`QUBE_API_TOKEN`) und sollte nicht öffentlich erreichbar sein. Die Weboberfläche nur über HTTPS betreiben.
+
+## Erreichbarkeit
+
+Spieler erreichen die Server entweder über eine Portfreigabe am Router oder – ohne Portfreigabe – über einen
+kleinen VPS als [Tunnel-Companion](apps/tunnel/README.md). Die Wahl trifft man im Setup guide.
+
+```mermaid
+flowchart TB
+  p([Spieler])
+  p --> q{Erreichbarkeit<br/>im Setup guide}
+  q -->|Portfreigabe am Router| r["Router leitet Spielports<br/>und 80/443 weiter"]
+  q -->|Tunnel über VPS| v["VPS: 25000-25099 TCP+UDP<br/>und 80/443 per DNAT<br/>oder SNI-Passthrough"]
+  r --> h["qube-Host"]
+  v -->|"WireGuard, Absender-IP bleibt"| t["qube-tunnel<br/>Policy-Routing + Connmark"]
+  t --> h
+  h --> g["Game-Server<br/>Netz qube-tunnel"]
+  h --> w["Traefik<br/>Weboberfläche + Web-Spiele"]
+  g -.->|"Antworten + Ausgang<br/>(Steam-Liste) über VPS"| v
+```
 
 ## Konfiguration
 
