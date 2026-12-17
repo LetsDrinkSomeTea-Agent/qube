@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 530" width="980" height="530" role="img" aria-label="Erreichbarkeit: Portfreigabe oder Tunnel"><title>Erreichbarkeit: Portfreigabe oder Tunnel</title>
+<style>
+  .bg { fill: #ffffff; }
+  .frame { fill: #f6f3ff; stroke: #ddd3fb; }
+  .frame-alt { fill: #f4f7fb; stroke: #d7e0ec; }
+  .card { fill: #ffffff; stroke: #e4def5; }
+  .accent { fill: #7c3aed; }
+  .accent-soft { fill: #ede6ff; }
+  .t { font-family: Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #1f1b2d; }
+  .muted { fill: #6b6482; }
+  .on-accent { fill: #ffffff; }
+  .label { font-family: Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .06em; fill: #7c3aed; }
+  .edge { stroke: #8b7fb0; fill: none; stroke-width: 1.6; }
+  .edge-accent { stroke: #7c3aed; fill: none; stroke-width: 2.2; }
+  .edge-dash { stroke: #a99fc6; fill: none; stroke-width: 1.4; stroke-dasharray: 5 5; }
+  .pill { fill: #ffffff; stroke: #7c3aed; stroke-width: 1.4; }
+  .chip { fill: #ffffff; stroke: #e4def5; }
+  .arrow { fill: #8b7fb0; }
+  .arrow-accent { fill: #7c3aed; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0f0d17; }
+    .frame { fill: #191527; stroke: #2f2748; }
+    .frame-alt { fill: #131824; stroke: #263046; }
+    .card { fill: #1d192b; stroke: #342c50; }
+    .accent-soft { fill: #2a2142; }
+    .t { fill: #ece9f6; }
+    .muted { fill: #a39cba; }
+    .label { fill: #b39bff; }
+    .edge { stroke: #7d7397; }
+    .edge-accent { stroke: #9d6bff; }
+    .edge-dash { stroke: #6d6487; }
+    .pill { fill: #1d192b; stroke: #9d6bff; }
+    .chip { fill: #1d192b; stroke: #342c50; }
+    .arrow { fill: #7d7397; }
+    .arrow-accent { fill: #9d6bff; }
+  }
+</style>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"/></marker>
+  <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+  <filter id="s" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#3b2a7a" flood-opacity=".10"/></filter>
+</defs><rect class="bg" width="980" height="530" rx="16"/><text x="32" y="44" class="t" font-size="20" font-weight="700" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Wie Spieler die Server erreichen</text><rect class="frame-alt" x="32" y="70" width="448" height="340" rx="14" stroke-width="1.2"/><text x="48" y="92" class="label">PORTFREIGABE AM ROUTER</text><text x="48" y="116" class="t muted" font-size="12" font-weight="500" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Einfach, braucht eine eigene öffentliche IPv4</text><rect class="card" x="106" y="136" width="300" height="56" rx="10" stroke-width="1.2" filter="url(#s)"/><text x="256.0" y="161.0" class="t" font-size="14" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Spieler</text><text x="256.0" y="179.0" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">DOMAIN:Port · https://name.DOMAIN</text><path class="edge-accent" d="M256,192 L256,216" marker-end="url(#aa)"/><rect class="card" x="106" y="216" width="300" height="56" rx="10" stroke-width="1.2" filter="url(#s)"/><text x="256.0" y="241.0" class="t" font-size="14" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Router zu Hause</text><text x="256.0" y="259.0" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">leitet Spielports + 80/443 weiter</text><path class="edge-accent" d="M256,272 L256,446" marker-end="url(#aa)"/><rect class="frame" x="500" y="70" width="448" height="340" rx="14" stroke-width="1.2"/><text x="516" y="92" class="label">TUNNEL ÜBER EINEN VPS</text><text x="516" y="116" class="t muted" font-size="12" font-weight="500" text-anchor="start" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Ohne Portfreigabe, auch hinter CGNAT</text><rect class="card" x="574" y="136" width="300" height="56" rx="10" stroke-width="1.2" filter="url(#s)"/><text x="724.0" y="161.0" class="t" font-size="14" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Spieler</text><text x="724.0" y="179.0" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">play.DOMAIN:Port · https://name.DOMAIN</text><path class="edge-accent" d="M724,192 L724,216" marker-end="url(#aa)"/><rect class="card" x="574" y="216" width="300" height="56" rx="10" stroke-width="1.2" filter="url(#s)"/><text x="724.0" y="241.0" class="t" font-size="14" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">VPS</text><text x="724.0" y="259.0" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">25000–25099 TCP+UDP · 80/443</text><path class="edge-accent" d="M724,272 L724,296" marker-end="url(#aa)"/><rect class="card" x="574" y="296" width="300" height="56" rx="10" stroke-width="1.2" filter="url(#s)"/><text x="724.0" y="321.0" class="t" font-size="14" font-weight="600" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">WireGuard-Tunnel</text><text x="724.0" y="339.0" class="t muted" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">UDP 25100 · Absender-IP bleibt</text><path class="edge-accent" d="M724,352 L724,446" marker-end="url(#aa)"/><rect class="accent" x="160" y="446" width="680" height="64" rx="12" filter="url(#s)"/><text x="500" y="472" class="t on-accent" font-size="15" font-weight="700" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">qube-Host</text><text x="500" y="492" class="t on-accent" font-size="12" font-weight="400" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Spieleserver · Traefik (Weboberfläche + Web-Spiele) · Antworten gehen denselben Weg zurück</text></svg>
